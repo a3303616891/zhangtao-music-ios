@@ -53,6 +53,7 @@
     playToken: 0,
     errorSkippedFor: null,
     seeking: false,
+    resumeAfterInterruption: false,
     favs: [],
     favUpdated: 0,
     acctMode: 'login',
@@ -73,6 +74,81 @@
   const LAST_PLAY_KEY = 'zt_last_play_v1';
   const CLOUD_UPDATE_TOPIC = 'ztmusic_updates_v1';
   let lastPlaySaveAt = 0;
+
+  /* ---------- iOS background audio / lock-screen controls ---------- */
+  let lastNowPlayingSync = 0;
+  function currentBackgroundSong() {
+    const cur = state.queue[state.queuePos];
+    if (cur) return cur;
+    const id = state.currentSongId;
+    return state.queue.find((s) => String(s.id) === String(id)) || null;
+  }
+  function keepAudioAlive() {
+    try {
+      if (window.Android && typeof window.Android.keepAudioAlive === 'function') window.Android.keepAudioAlive();
+    } catch (e) {}
+  }
+  function syncNowPlaying(force) {
+    const now = Date.now();
+    if (!force && now - lastNowPlayingSync < 1200) return;
+    lastNowPlayingSync = now;
+    try {
+      if (!window.Android || typeof window.Android.updateNowPlaying !== 'function') return;
+      const song = currentBackgroundSong() || {};
+      let dur = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : Number(song.duration || 0);
+      if (dur > 10000) dur = dur / 1000;
+      window.Android.updateNowPlaying(JSON.stringify({
+        title: String(song.title || ''),
+        artist: String(song.artist || ''),
+        artwork: String(song.artwork || ''),
+        duration: dur > 0 ? dur : 0,
+        elapsed: Number(audio.currentTime) || 0,
+        playing: !audio.paused && !audio.ended
+      }));
+    } catch (e) {}
+  }
+  window.__ztRemoteCommand = function (cmd, arg) {
+    try {
+      if (cmd === 'play') {
+        if (!state.queue.length) return;
+        if (audio.src && audio.paused) {
+          audio.play().then(() => { updatePlayIcon('playing'); keepAudioAlive(); syncNowPlaying(true); }).catch(() => {});
+        } else if (!audio.src) {
+          playIndex(state.queuePos < 0 ? 0 : state.queuePos);
+        }
+      } else if (cmd === 'pause') {
+        if (!audio.paused) audio.pause();
+        syncNowPlaying(true);
+      } else if (cmd === 'toggle') {
+        togglePlay();
+        setTimeout(() => syncNowPlaying(true), 150);
+      } else if (cmd === 'next') {
+        nextSong(false);
+      } else if (cmd === 'prev') {
+        prevSong();
+      } else if (cmd === 'seek') {
+        const t = Number(arg);
+        if (isFinite(t) && t >= 0) {
+          try {
+            const dur = (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : 0;
+            audio.currentTime = dur > 0 ? Math.min(t, Math.max(0, dur - 0.5)) : t;
+            syncNowPlaying(true);
+          } catch (e) {}
+        }
+      }
+    } catch (e) {}
+  };
+  window.__ztInterruption = function (began, shouldResume) {
+    if (began) {
+      state.resumeAfterInterruption = !audio.paused;
+    } else {
+      const wants = !!shouldResume && !!state.resumeAfterInterruption;
+      state.resumeAfterInterruption = false;
+      if (wants && audio.src) {
+        audio.play().then(() => { updatePlayIcon('playing'); keepAudioAlive(); syncNowPlaying(true); }).catch(() => {});
+      }
+    }
+  };
 
   /* ---------- utilities ---------- */
   function esc(s) {
@@ -1612,16 +1688,20 @@
     return false;
   }
   function bindAudio() {
+    audio.addEventListener('play', () => { keepAudioAlive(); syncNowPlaying(true); });
     audio.addEventListener('playing', () => {
       state.playerLoading = false;
       updatePlayIcon('playing');
+      keepAudioAlive();
+      syncNowPlaying(true);
     });
     audio.addEventListener('pause', () => {
+      syncNowPlaying(true);
       if (state.playerLoading) return;
       updatePlayIcon('paused');
       saveLastPlay(true);
     });
-    audio.addEventListener('ended', () => { nextSong(true); });
+    audio.addEventListener('ended', () => { syncNowPlaying(true); nextSong(true); });
     audio.addEventListener('error', () => {
       if (!audio.src || audio.src === 'about:blank') return;
       const sid = state.currentSongId;
@@ -1639,15 +1719,18 @@
         $('durTime').textContent = fmt(dur);
       }
       if (!audio.paused) saveLastPlay(false);
+      syncNowPlaying(false);
       const lv = $('lyricsView');
       if (lv && !lv.classList.contains('hidden')) syncLyricTime(audio.currentTime || 0);
     });
     audio.addEventListener('seeked', () => {
+      syncNowPlaying(true);
       const lv = $('lyricsView');
       if (lv && !lv.classList.contains('hidden')) syncLyricTime(audio.currentTime || 0, true);
     });
     audio.addEventListener('loadedmetadata', () => {
       if (isFinite(audio.duration) && audio.duration > 0) $('durTime').textContent = fmt(audio.duration);
+      syncNowPlaying(true);
     });
   }
 
@@ -1805,7 +1888,7 @@
   async function checkAppUpdate() {
     const box = $('updateInfo');
     if (!box) return;
-    let cur = { versionName: '1.3.4', versionCode: 9 };
+    let cur = { versionName: '1.3.5', versionCode: 10 };
     try {
       if (window.Android && typeof window.Android.getAppVersion === 'function') {
         const v = window.Android.getAppVersion();
@@ -2321,7 +2404,9 @@
     }, 900);
     // 进入软件直接显示主界面，并自动续播关闭前正在播放的歌曲和进度
     setTimeout(() => { try { setView('start'); resumeLastPlay(); } catch (e) {} }, 320);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLastPlay(true); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { saveLastPlay(true); syncNowPlaying(true); }
+    });
     window.addEventListener('pagehide', () => { saveLastPlay(true); });
     window.addEventListener('beforeunload', () => { saveLastPlay(true); });
 

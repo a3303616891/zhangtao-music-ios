@@ -1,4 +1,5 @@
 import UIKit
+import AVFoundation
 import WebKit
 import CryptoKit
 
@@ -43,9 +44,27 @@ final class ZTBridge: NSObject, WKScriptMessageHandler {
             openDoubao()
         case "update":
             handleUpdate(body)
+        case "audioActive":
+            activateBackgroundAudio()
+        case "nowplaying":
+            handleNowPlaying(body)
         default:
             break
         }
+    }
+
+    private func activateBackgroundAudio() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .default, options: [.allowAirPlay, .allowBluetoothA2DP])
+        try? session.setActive(true)
+        BackgroundAudioManager.shared.activate()
+    }
+
+    private func handleNowPlaying(_ body: [String: Any]) {
+        guard let raw = body["data"] as? String,
+              let data = raw.data(using: .utf8),
+              let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+        BackgroundAudioManager.shared.update(meta: obj)
     }
 
     // MARK: - native HTTP bridge (same callback contract as Android)

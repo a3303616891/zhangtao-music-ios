@@ -54,6 +54,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
         webView.allowsLinkPreview = false
         view.addSubview(webView)
         bridge.webView = webView
+        BackgroundAudioManager.shared.webView = webView
 
         if let url = URL(string: "http://127.0.0.1:\(server.port)/index.html") {
             webView.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30))
@@ -86,7 +87,9 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
               ztPost({action:'cenc', id:String(id || ''), url:String(url || ''), headers:String(headersJson || '{}'), keyHex:String(keyHex || ''), kidHex:String(kidHex || ''), cacheKey:String(cacheKey || '')});
             },
             openDoubao: function(){ ztPost({action:'doubao'}); return ''; },
-            getAppVersion: function(){ return JSON.stringify({versionName:'1.3.4', versionCode:9}); },
+            getAppVersion: function(){ return JSON.stringify({versionName:'1.3.5', versionCode:10}); },
+            keepAudioAlive: function(){ ztPost({action:'audioActive'}); },
+            updateNowPlaying: function(json){ ztPost({action:'nowplaying', data:String(json || '{}')}); },
             startVoiceInput: function(){ ztPost({action:'voice'}); },
             downloadAndInstallUpdate: function(url, sha256, versionName){ ztPost({action:'update', url:String(url || ''), sha256:String(sha256 || ''), versionName:String(versionName || '')}); }
           };

@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 
 PROJECT="ZhangtaoMusic.xcodeproj"
 SCHEME="ZhangtaoMusic"
-VERSION="1.3.4"
+VERSION="1.3.5"
 BUILD_DIR="$PWD/build"
 
 if ! command -v xcodebuild >/dev/null 2>&1; then
