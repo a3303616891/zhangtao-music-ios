@@ -86,7 +86,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
               ztPost({action:'cenc', id:String(id || ''), url:String(url || ''), headers:String(headersJson || '{}'), keyHex:String(keyHex || ''), kidHex:String(kidHex || ''), cacheKey:String(cacheKey || '')});
             },
             openDoubao: function(){ ztPost({action:'doubao'}); return ''; },
-            getAppVersion: function(){ return JSON.stringify({versionName:'1.3.3', versionCode:8}); },
+            getAppVersion: function(){ return JSON.stringify({versionName:'1.3.4', versionCode:9}); },
             startVoiceInput: function(){ ztPost({action:'voice'}); },
             downloadAndInstallUpdate: function(url, sha256, versionName){ ztPost({action:'update', url:String(url || ''), sha256:String(sha256 || ''), versionName:String(versionName || '')}); }
           };

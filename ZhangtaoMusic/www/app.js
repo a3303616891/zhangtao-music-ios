@@ -1805,7 +1805,7 @@
   async function checkAppUpdate() {
     const box = $('updateInfo');
     if (!box) return;
-    let cur = { versionName: '1.3.3', versionCode: 8 };
+    let cur = { versionName: '1.3.4', versionCode: 9 };
     try {
       if (window.Android && typeof window.Android.getAppVersion === 'function') {
         const v = window.Android.getAppVersion();
