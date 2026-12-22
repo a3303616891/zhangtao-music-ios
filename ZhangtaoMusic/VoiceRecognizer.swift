@@ -39,7 +39,7 @@ final class ZTVoiceRecognizer {
                 }
                 AVAudioSession.sharedInstance().requestRecordPermission { granted in
                     DispatchQueue.main.async {
-                        guard let self = self, token == self.sessionToken else { return }
+                        guard token == self.sessionToken else { return }
                         guard granted else {
                             self.finish(text: "", err: "请在系统设置中允许「张涛音乐」使用麦克风", token: token)
                             return
