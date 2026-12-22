@@ -468,7 +468,7 @@
   async function syncAccount(manual) {
     const acct = getAcct();
     if (!acct) {
-      if (manual) toast('请先点左上角张涛图标登录账号');
+      if (manual) toast('请先点左上角欣瑶图标登录账号');
       return { ok: false };
     }
     if (state.syncing) return { ok: false, busy: true };
@@ -515,7 +515,7 @@
   }
   function renderFavs() {
     const acct = getAcct();
-    $('favDesc').textContent = (acct ? '账号 ' + acct.u + ' · 云同步已开启' : '未登录（点左上角张涛图标登录，可与电脑版同步）') +
+    $('favDesc').textContent = (acct ? '账号 ' + acct.u + ' · 云同步已开启' : '未登录（点左上角欣瑶图标登录，可与电脑版同步）') +
       ' · 共 ' + state.favs.length + ' 首 · 点歌曲或 ▶ 播放';
     $('favPlayAllBtn').disabled = !state.favs.length;
     $('favList').innerHTML = songListHtml(state.favs);
@@ -1755,7 +1755,7 @@
         aiReply('语音输入启动失败：' + errMsg(e));
       }
     } else {
-      toast('语音输入需要在手机版「张涛音乐」中使用');
+      toast('语音输入需要在手机版「欣瑶音乐」中使用');
       aiReply('当前环境不支持语音输入，请直接用键盘输入歌名。');
     }
   }
@@ -1805,7 +1805,7 @@
   async function checkAppUpdate() {
     const box = $('updateInfo');
     if (!box) return;
-    let cur = { versionName: '1.3.3', versionCode: 7 };
+    let cur = { versionName: '1.3.3', versionCode: 8 };
     try {
       if (window.Android && typeof window.Android.getAppVersion === 'function') {
         const v = window.Android.getAppVersion();
@@ -1817,7 +1817,7 @@
       const msgs = await ntfyPoll(CLOUD_UPDATE_TOPIC);
       const ups = msgs.filter((m) => m && m.type === 'ztmusic_update' && m.android && m.android.versionCode);
       if (!ups.length) {
-        box.innerHTML = '当前版本 v' + esc(cur.versionName || '1.3.3') + '。云端暂未发布更新包（电脑端张涛音乐启动后会自动发布更新信息）。';
+        box.innerHTML = '当前版本 v' + esc(cur.versionName || '1.3.3') + '。云端暂未发布更新包（电脑端欣瑶音乐启动后会自动发布更新信息）。';
         return;
       }
       ups.sort((a, b) => Number(a._time || a.publishedAt || 0) - Number(b._time || b.publishedAt || 0));

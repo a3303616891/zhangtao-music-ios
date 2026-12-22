@@ -86,7 +86,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
               ztPost({action:'cenc', id:String(id || ''), url:String(url || ''), headers:String(headersJson || '{}'), keyHex:String(keyHex || ''), kidHex:String(kidHex || ''), cacheKey:String(cacheKey || '')});
             },
             openDoubao: function(){ ztPost({action:'doubao'}); return ''; },
-            getAppVersion: function(){ return JSON.stringify({versionName:'1.3.3', versionCode:7}); },
+            getAppVersion: function(){ return JSON.stringify({versionName:'1.3.3', versionCode:8}); },
             startVoiceInput: function(){ ztPost({action:'voice'}); },
             downloadAndInstallUpdate: function(url, sha256, versionName){ ztPost({action:'update', url:String(url || ''), sha256:String(sha256 || ''), versionName:String(versionName || '')}); }
           };
@@ -136,20 +136,20 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
     // MARK: - WKUIDelegate (JS alert / confirm / prompt)
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
-        let ac = UIAlertController(title: "张涛音乐", message: message, preferredStyle: .alert)
+        let ac = UIAlertController(title: "欣瑶音乐", message: message, preferredStyle: .alert)
         ac.addAction(UIAlertAction(title: "好", style: .default) { _ in completionHandler() })
         present(ac, animated: true)
     }
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
-        let ac = UIAlertController(title: "张涛音乐", message: message, preferredStyle: .alert)
+        let ac = UIAlertController(title: "欣瑶音乐", message: message, preferredStyle: .alert)
         ac.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in completionHandler(false) })
         ac.addAction(UIAlertAction(title: "确定", style: .default) { _ in completionHandler(true) })
         present(ac, animated: true)
     }
 
     func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (String?) -> Void) {
-        let ac = UIAlertController(title: "张涛音乐", message: prompt, preferredStyle: .alert)
+        let ac = UIAlertController(title: "欣瑶音乐", message: prompt, preferredStyle: .alert)
         ac.addTextField { tf in
             tf.text = defaultText
         }
