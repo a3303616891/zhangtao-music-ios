@@ -23,7 +23,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhangtaoMusic-v1.3.3-unsigned-ipa
-          path: ZhangtaoMusic-v1.3.3-unsigned.ipa
+          name: ZhangtaoMusic-unsigned-ipa
+          path: ZhangtaoMusic-v*-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
