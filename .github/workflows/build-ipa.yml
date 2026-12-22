@@ -1,3 +1,4 @@
+# 云端 macOS 自动打包：生成无签名 IPA
 name: Build unsigned IPA
 
 on:
@@ -7,7 +8,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
