@@ -1,20 +1,20 @@
 {
   "type": "ztmusic_update",
   "v": 1,
-  "publishedAt": 1798113576123,
+  "publishedAt": 1798117724649,
   "android": {
-    "version": "1.3.9-tv1",
-    "versionCode": 5,
-    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=5",
+    "version": "1.4.0-tv1",
+    "versionCode": 6,
+    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=6",
     "urls": [
-      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=5",
-      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=5",
-      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=5"
+      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=6",
+      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=6",
+      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=6"
     ],
-    "sha256": "7c4fa9a6ab3f7ca5c760a81f735dd8050d50438eb24a9eab3a72f04adad3e706",
-    "size": 2607214,
-    "notes": "【张涛音乐 电视版 v1.3.9-tv1（2026-12-24）】\n1. 推荐页改成酷我官方分类排版：热门标签、专区、主题、心情、场景、年代、曲风、语种等分类，默认全部折叠，屏幕上只显示一排分类标题。\n2. 遥控器选中某个分类按【确定】展开，里面是该分类下的标签（经典老歌专区、DJ专区、国风专区、影视专区、动漫专区等）；左右移动到标签上按【确定】换一批歌单，选中卡片按【确定】看整张歌单。\n3. 只展开一个分类，点开新分类会自动收起上一个；再按一次【确定】收起，页面回到折叠状态。\n4. 展开/收起后金色焦点会停在刚才的分类标题上，不会丢焦点；从歌单返回推荐页会保留刚才展开的分类。\n5. 电台页、音乐分类页、遥控上下循环、主界面 3 秒提示、照片完整显示、底部播放控制保持不变。",
+    "sha256": "2f176b43acb631c93d3df6d3251c1d523514cdb195ab051e00077edf749a0995",
+    "size": 2656588,
+    "notes": "【张涛音乐 电视版 v1.4.0-tv1（2026-12-24）】\n1. 电台页改成和酷我官方一样的 17 个分类：推荐、时段、心情、经典、DJ、电台、国风、轻音、儿童、店铺、场景、人群、主题、曲风、车载、语种、乐器，默认全部折叠，屏幕上只显示一排分类标题。\n2. 遥控选中分类按【确定】展开，里面是这个分类的标签（时段：清晨/工作/睡眠/通勤；心情：伤感/解压/励志/开心/甜蜜/思念；语种：华语/欧美/韩语/粤语/日语等），左右移到标签按【确定】换一批频道，选中频道卡片按【确定】进节目列表。\n3. 只展开一个分类，点开新分类会自动收起上一个；再按一次【确定】收起，页面回到折叠状态；进入频道再返回会保留刚才展开的分类，金色焦点停在分类标题上。\n4. 推荐页折叠分类、音乐分类页、遥控上下循环、主界面 3 秒提示、照片完整显示、底部播放控制都保持不变。\n5. 安装包：v1.4.0-tv1（versionCode 6），大小 2,656,588 字节，SHA256 2F176B43ACB631C93D3DF6D3251C1D523514CDB195AB051E00077EDF749A0995。",
     "minAndroid": "7.0",
-    "publishedAt": 1798113576123
+    "publishedAt": 1798117724649
   }
 }
