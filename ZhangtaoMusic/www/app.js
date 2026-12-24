@@ -798,7 +798,7 @@
   /* ---------- views ---------- */
   function setView(view) {
     state.view = view;
-    ['start', 'rec', 'radio', 'home', 'detail', 'search', 'favs'].forEach((v) => {
+    ['start', 'rec', 'radio', 'toplist', 'hotlist', 'home', 'detail', 'search', 'favs'].forEach((v) => {
       const el = $(v + 'View');
       if (el) el.classList.toggle('active', v === view);
     });
@@ -806,12 +806,7 @@
     document.querySelectorAll('#topNav button').forEach((b) => {
       b.classList.toggle('active', b.getAttribute('data-nav') === navKey);
     });
-    const kuwoOnly = (view === 'start' || view === 'rec' || view === 'radio');
-    if (kuwoOnly) {
-      $('platformRow').style.display = 'none';
-    } else {
-      $('platformRow').style.display = '';
-    }
+    $('platformRow').style.display = 'none';
     const startBtn = $('startNavBtn');
     if (startBtn) startBtn.classList.toggle('active', view === 'start');
     $('main').scrollTop = 0;
@@ -1482,7 +1477,10 @@ function openRecCard(list, card, from) {
     };
     setView('detail');
     const backBtn = $('detailBackBtn');
-    if (backBtn) backBtn.textContent = (opts.from === 'rec') ? '‹ 返回推荐' : (opts.from === 'radio' ? '‹ 返回电台' : '‹ 返回分类');
+    if (backBtn) backBtn.textContent = (opts.from === 'rec') ? '‹ 返回推荐'
+      : (opts.from === 'radio' ? '‹ 返回电台'
+      : (opts.from === 'toplist' ? '‹ 返回排行榜'
+      : (opts.from === 'hotlist' ? '‹ 返回热门歌单' : '‹ 返回分类')));
     renderDetail();
     await loadDetailPage(true);
   }
@@ -1495,7 +1493,10 @@ function openRecCard(list, card, from) {
     renderDetail();
     const targetPage = d.page + 1;
     try {
-      const r = await state.plugins[d.platform].getTopListDetail(d.card, targetPage);
+      const _srcPlugin = state.plugins[d.platform];
+      const r = await ((d.card && d.card._sheet && typeof _srcPlugin.getMusicSheetInfo === 'function')
+        ? _srcPlugin.getMusicSheetInfo(d.card._sheet, targetPage)
+        : _srcPlugin.getTopListDetail(d.card, targetPage));
       if (state.detail !== d) return;
       const rawList = (r && (r.musicList || r.data)) || [];
       const list = normalizeSongs(rawList, d.platform);
@@ -2424,7 +2425,7 @@ function openRecCard(list, card, from) {
   async function checkAppUpdate() {
     const box = $('updateInfo');
     if (!box) return;
-    let cur = { versionName: '1.3.5', versionCode: 10 };
+    let cur = { versionName: '1.3.9', versionCode: 13 };
     try {
       if (window.Android && typeof window.Android.getAppVersion === 'function') {
         const v = window.Android.getAppVersion();
@@ -2673,6 +2674,8 @@ function openRecCard(list, card, from) {
       else if (nav === 'favs') goFavs();
       else if (nav === 'rec') goRec();
       else if (nav === 'radio') goRadio();
+      else if (nav === 'toplist') goToplist(false);
+      else if (nav === 'hotlist') goHotlist(false);
       else goHome();
     });
 
@@ -2948,13 +2951,493 @@ function openRecCard(list, card, from) {
       if (!$('accountSheet').classList.contains('hidden')) { closeAccountSheet(); return true; }
       if (!$('aiSheet').classList.contains('hidden')) { closeAi(); return true; }
       if (state.view !== 'start') {
-        if (state.view === 'detail') { goHome(); return true; }
+        if (state.view === 'detail') {
+          const f = (state.detail && state.detail.from) || '';
+          if (f === 'toplist') { goToplist(false); return true; }
+          if (f === 'hotlist') { goHotlist(false); return true; }
+          goHome(); return true;
+        }
         if (state.view === 'search') { goHome(); return true; }
         if (state.view === 'favs' || state.view === 'home') { goStart(); return true; }
       }
       return false;
     };
   }
+
+  /* ================= 四平台合并界面（排行榜 / 热门歌单 / 平台音乐分类） ================= */
+  function mgState() {
+    if (!state.mg) {
+      state.mg = {
+        data: {}, loading: {}, openT: '', openH: '',
+        chipSel: {}, sheets: {}, sheetLoading: {}, cards: {}, platOpen: ''
+      };
+    }
+    if (!state.mg.cards) state.mg.cards = {};
+    return state.mg;
+  }
+
+  var MG_TYPE_RULES = [
+    ['热歌', ['热歌', '热播', '最热', '热门']],
+    ['新歌', ['新歌', '最新']],
+    ['飙升', ['飙升', '上升']],
+    ['经典', ['经典', '怀旧', '老歌']],
+    ['原创', ['原创']],
+    ['说唱', ['说唱', 'rap', '嘻哈']],
+    ['电音', ['电音', 'dj', '舞曲']],
+    ['国风', ['国风', '古风']],
+    ['民谣', ['民谣']],
+    ['摇滚', ['摇滚']],
+    ['粤语', ['粤语', '港乐']],
+    ['闽南', ['闽南', '台语']],
+    ['英文', ['英文', '欧美']],
+    ['儿歌', ['儿歌', '儿童']]
+  ];
+
+  function mgTypeOf(title) {
+    var t = String(title || '').toLowerCase();
+    for (var i = 0; i < MG_TYPE_RULES.length; i++) {
+      var ws = MG_TYPE_RULES[i][1];
+      for (var j = 0; j < ws.length; j++) {
+        if (t.indexOf(ws[j]) >= 0) return MG_TYPE_RULES[i][0] + '榜';
+      }
+    }
+    return '其他榜单';
+  }
+
+  function mgTypeOrder(t) {
+    for (var i = 0; i < MG_TYPE_RULES.length; i++) {
+      if (t === MG_TYPE_RULES[i][0] + '榜') return i;
+    }
+    return 90;
+  }
+
+  /* ---------- 四平台合并：平台常显 + 小分类折叠成卡片 ---------- */
+  var MG_TOP_SKIP = function (t) {
+    return /音乐分类/.test(t) || /电台/.test(t) || t === '推荐' || t === '热门歌单' || t === '番茄每日推荐';
+  };
+
+  function mgPlatMeta(id) {
+    var m = null;
+    PLATFORMS.forEach(function (p) { if (p.id === id) m = p; });
+    return m || { id: id, label: id, short: id, color: '#5a5a5a' };
+  }
+
+  async function mgLoadToplist(force) {
+    var mg = mgState();
+    if (!force && mg.data.toplist) return mg.data.toplist;
+    if (mg.loading.toplist) return mg.loading.toplist;
+    var p = (async function () {
+      var res = await Promise.all(PLATFORMS.map(function (pl) {
+        var plugin = state.plugins[pl.id];
+        if (!plugin || typeof plugin.getTopLists !== 'function') return Promise.resolve(null);
+        return Promise.resolve()
+          .then(function () { return plugin.getTopLists(); })
+          .then(function (tl) {
+            var arr = Array.isArray(tl) ? tl : ((tl && Array.isArray(tl.data)) ? tl.data : []);
+            var groups = [];
+            arr.forEach(function (g) {
+              var t = String((g && g.title) || '榜单');
+              var data = (g && Array.isArray(g.data)) ? g.data.filter(Boolean) : [];
+              if (!data.length || MG_TOP_SKIP(t)) return;
+              groups.push({ title: t, cards: data });
+            });
+            if (!groups.length) return null;
+            return { id: pl.id, label: pl.label, short: pl.short, color: pl.color, groups: groups };
+          })
+          .catch(function () { return null; });
+      }));
+      var out = res.filter(Boolean);
+      mg.data.toplist = out;
+      mg.loading.toplist = null;
+      return out;
+    })().catch(function (e) { mg.loading.toplist = null; throw e; });
+    mg.loading.toplist = p;
+    return p;
+  }
+
+  async function mgLoadHotlist(force) {
+    var mg = mgState();
+    if (!force && mg.data.hotlist) return mg.data.hotlist;
+    if (mg.loading.hotlist) return mg.loading.hotlist;
+    var p = (async function () {
+      var res = await Promise.all(PLATFORMS.map(function (pl) {
+        var plugin = state.plugins[pl.id];
+        if (!plugin || typeof plugin.getRecommendSheetTags !== 'function') return Promise.resolve(null);
+        return Promise.resolve()
+          .then(function () { return plugin.getRecommendSheetTags(); })
+          .then(function (r) {
+            var gs = (r && Array.isArray(r.data)) ? r.data : [];
+            var groups = [];
+            gs.forEach(function (g) {
+              var data = (g && Array.isArray(g.data)) ? g.data : [];
+              if (!data.length) return;
+              groups.push({
+                title: String((g && g.title) || '歌单分类'),
+                items: data.filter(function (t) { return t && t.title; }).map(function (t) {
+                  return { platform: pl.id, tag: { id: String(t.id), title: String(t.title), digest: String(t.digest || '') } };
+                })
+              });
+            });
+            if (!groups.length) return { id: pl.id, label: pl.label, short: pl.short, color: pl.color, groups: [] };
+            return { id: pl.id, label: pl.label, short: pl.short, color: pl.color, groups: groups };
+          })
+          .catch(function () { return null; });
+      }));
+      var out = res.filter(Boolean);
+      mg.data.hotlist = out;
+      mg.loading.hotlist = null;
+      return out;
+    })().catch(function (e) { mg.loading.hotlist = null; throw e; });
+    mg.loading.hotlist = p;
+    return p;
+  }
+
+  function mgSheetCard(platform, sheet, tagTitle) {
+    if (!sheet) return null;
+    var art = sheet.artwork || sheet.coverImg || '';
+    var sid = (sheet.id != null && sheet.id !== '') ? String(sheet.id) : String(sheet.title || '');
+    return {
+      id: platform + '~pl~' + sid,
+      platform: platform,
+      title: sheet.title || ('歌单 · ' + tagTitle),
+      artist: sheet.artist || '',
+      artwork: art,
+      coverImg: art,
+      _sheet: sheet,
+      description: '歌单 · ' + tagTitle
+    };
+  }
+
+  function mgHotGroup(pid, gi) {
+    var list = mgState().data.hotlist || [];
+    var hit = null;
+    list.forEach(function (b) { if (b.id === pid) hit = b; });
+    if (!hit) return null;
+    return hit.groups[Number(gi)] || null;
+  }
+
+  function mgLoadSheets(pid, gi, idx) {
+    var mg = mgState();
+    var group = mgHotGroup(pid, gi);
+    if (!group) return Promise.resolve([]);
+    var item = group.items[Number(idx)];
+    if (!item) return Promise.resolve([]);
+    var key = pid + '|' + group.title + '|' + item.tag.id;
+    if (mg.sheets[key]) return Promise.resolve(mg.sheets[key]);
+    if (mg.sheetLoading[key]) return mg.sheetLoading[key];
+    var plugin = state.plugins[pid];
+    if (!plugin || typeof plugin.getRecommendSheetsByTag !== 'function') {
+      mg.sheets[key] = [];
+      return Promise.resolve([]);
+    }
+    var p = Promise.resolve()
+      .then(function () { return plugin.getRecommendSheetsByTag(item.tag, 1); })
+      .then(function (r) {
+        var arr = (r && Array.isArray(r.data)) ? r.data : [];
+        var cards = arr.map(function (sh) { return mgSheetCard(pid, sh, item.tag.title); })
+          .filter(Boolean).slice(0, 24);
+        mg.sheets[key] = cards;
+        mg.sheetLoading[key] = null;
+        return cards;
+      })
+      .catch(function () {
+        mg.sheets[key] = [];
+        mg.sheetLoading[key] = null;
+        return [];
+      });
+    mg.sheetLoading[key] = p;
+    return p;
+  }
+
+  function mgCardHtml(kind, platId, gi, idx, platform, card) {
+    var mg = mgState();
+    var key = kind + '|' + platId + '|' + gi + '|' + idx;
+    mg.cards[key] = { platform: platform, card: card };
+    var art = safeArt(card.artwork || card.coverImg || '');
+    var pm = PLATFORM_MAP[platform] || {};
+    return '<button type="button" class="mg-card cat-card" data-mgkey="' + esc(key) + '" data-plat="' + esc(platform) + '">' +
+      (art
+        ? '<img loading="lazy" src="' + esc(art) + '" alt="">'
+        : '<div class="song-cover" style="width:100%;height:112px;border-radius:0;font-size:26px">♪</div>') +
+      '<span class="mg-badge" style="background:' + esc(pm.color || '#5a5a5a') + '">' + esc(pm.short || platform) + '</span>' +
+      '<div class="cat-play">▶</div>' +
+      '<div class="cat-body">' +
+        '<div class="cat-title">' + esc(card.title || '') + '</div>' +
+        '<div class="cat-sub">' + esc(card.description || '点击查看歌曲') + '</div>' +
+      '</div>' +
+    '</button>';
+  }
+
+  function mgCatCardHtml(kind, pid, gi, title, count, unit, isOpen) {
+    return '<button type="button" class="mg-cat-card' + (isOpen ? ' open' : '') + '"' +
+      ' data-mgcat="' + esc(kind) + '" data-plat="' + esc(pid) + '" data-gi="' + gi + '">' +
+      '<span class="mg-cat-name">' + esc(title) + '</span>' +
+      '<span class="mg-cat-num">' + count + ' ' + esc(unit) + '</span>' +
+      '<span class="mg-cat-caret">' + (isOpen ? '▾' : '▸') + '</span>' +
+    '</button>';
+  }
+
+  function mgBlockHtml(pid, title, countText, catHtml, bodyHtml) {
+    var meta = mgPlatMeta(pid);
+    return '<section class="mg-block" data-block="' + esc(pid) + '">' +
+      '<div class="mg-block-head">' +
+        '<span class="mg-dot" style="background:' + esc(meta.color) + '"></span>' +
+        '<span class="mg-block-title" style="color:' + esc(meta.color) + '">' + esc(title) + '</span>' +
+        '<span class="mg-block-count">' + esc(countText) + '</span>' +
+      '</div>' +
+      (catHtml ? '<div class="mg-cat-grid">' + catHtml + '</div>' : '') +
+      (bodyHtml || '') +
+    '</section>';
+  }
+
+  function mgFocusCat(boxId, pid, gi) {
+    if (!window.__ZT_TV_MODE__) return;
+    try {
+      if (typeof window.__ztTvFocusSelector === 'function') {
+        window.__ztTvFocusSelector('#' + boxId + ' .mg-cat-card[data-plat="' + pid + '"][data-gi="' + gi + '"]');
+      }
+    } catch (e) {}
+  }
+
+  function mgRenderToplist() {
+    var box = $('toplistBody');
+    if (!box) return;
+    var mg = mgState();
+    var data = mg.data.toplist;
+    if (!data) {
+      box.innerHTML = '<div class="empty-box"><span class="spinner"></span>正在汇集四个平台的榜单…</div>';
+      return;
+    }
+    if (!data.length) {
+      box.innerHTML = '<div class="empty-box">四个平台暂时都没有取到榜单，点右上角“更新”重试</div>';
+      return;
+    }
+    box.innerHTML = data.map(function (blk) {
+      var openGi = -1;
+      blk.groups.forEach(function (g, gi) { if (mg.openT === blk.id + '|' + gi) openGi = gi; });
+      var cats = blk.groups.map(function (g, gi) {
+        return mgCatCardHtml('toplist', blk.id, gi, g.title, g.cards.length, '个榜单', openGi === gi);
+      }).join('');
+      var body = '';
+      if (openGi >= 0) {
+        var cards = blk.groups[openGi].cards.map(function (c, ci) {
+          return mgCardHtml('toplist', blk.id, openGi, ci, blk.id, c);
+        }).join('');
+        body = '<div class="mg-cat-body"><div class="category-grid rec-sheet-grid">' + cards + '</div></div>';
+      }
+      return mgBlockHtml(blk.id, blk.label, blk.groups.length + ' 类榜单', cats, body);
+    }).join('');
+  }
+
+  function mgRenderHotlist() {
+    var box = $('hotlistBody');
+    if (!box) return;
+    var mg = mgState();
+    var data = mg.data.hotlist;
+    if (!data) {
+      box.innerHTML = '<div class="empty-box"><span class="spinner"></span>正在汇集四个平台的歌单分类…</div>';
+      return;
+    }
+    if (!data.length) {
+      box.innerHTML = '<div class="empty-box">四个平台暂时都没有取到歌单分类，点右上角“更新”重试</div>';
+      return;
+    }
+    box.innerHTML = data.map(function (blk) {
+      var openGi = -1;
+      blk.groups.forEach(function (g, gi) { if (mg.openH === blk.id + '|' + gi) openGi = gi; });
+      if (!blk.groups.length) {
+        return mgBlockHtml(blk.id, blk.label, '暂无歌单分类',
+          '', '<div class="rec-loading" style="padding:6px 2px 12px">' + esc(blk.label) + '暂时没有歌单分类，先到排行榜里看它的榜单</div>');
+      }
+      var cats = blk.groups.map(function (g, gi) {
+        return mgCatCardHtml('hotlist', blk.id, gi, g.title, g.items.length, '个分类', openGi === gi);
+      }).join('');
+      var body = '';
+      if (openGi >= 0) {
+        var group = blk.groups[openGi];
+        var selIdx = mg.chipSel[blk.id + '|' + openGi];
+        if (selIdx === undefined || selIdx === null) selIdx = 0;
+        var item = group.items[selIdx];
+        var key = item ? (blk.id + '|' + group.title + '|' + item.tag.id) : '';
+        var sheets = key ? mg.sheets[key] : undefined;
+        var chips = '<div class="rec-tag-row">' + group.items.map(function (it, idx) {
+          return '<button type="button" class="rec-tag mg-chip' + (idx === selIdx ? ' active' : '') + '"' +
+            ' data-plat="' + esc(blk.id) + '" data-gi="' + openGi + '" data-idx="' + idx + '">' +
+            esc(it.tag.title) + '</button>';
+        }).join('') + '</div>';
+        var grid;
+        if (!item) grid = '<div class="rec-loading">这个分类暂时没有标签</div>';
+        else if (sheets === undefined) grid = '<div class="rec-loading"><span class="spinner"></span>正在加载“' + esc(item.tag.title) + '”歌单…</div>';
+        else if (!sheets.length) grid = '<div class="rec-loading">这个标签暂时没有取到歌单，换个标签试试</div>';
+        else grid = '<div class="category-grid rec-sheet-grid">' + sheets.map(function (c, i) {
+          return mgCardHtml('hotlist', blk.id, openGi, i, c.platform || blk.id, c);
+        }).join('') + '</div>';
+        body = '<div class="mg-cat-body">' + chips + grid + '</div>';
+      }
+      return mgBlockHtml(blk.id, blk.label, blk.groups.length + ' 类歌单', cats, body);
+    }).join('');
+  }
+
+  function goToplist(force) {
+    setView('toplist');
+    mgRenderToplist();
+    return mgLoadToplist(!!force).then(function () {
+      if (state.view === 'toplist') mgRenderToplist();
+    }).catch(function (e) {
+      if (state.view === 'toplist') {
+        $('toplistBody').innerHTML = '<div class="empty-box">榜单加载失败：' + esc(errMsg(e)) +
+          '<br><br><button type="button" class="ghost-btn" id="mgTopRetry">点击重试</button></div>';
+      }
+    });
+  }
+
+  function goHotlist(force) {
+    setView('hotlist');
+    mgRenderHotlist();
+    return mgLoadHotlist(!!force).then(function () {
+      if (state.view === 'hotlist') mgRenderHotlist();
+    }).catch(function (e) {
+      if (state.view === 'hotlist') {
+        $('hotlistBody').innerHTML = '<div class="empty-box">歌单加载失败：' + esc(errMsg(e)) +
+          '<br><br><button type="button" class="ghost-btn" id="mgHotRetry">点击重试</button></div>';
+      }
+    });
+  }
+
+  function mgToggle(kind, key) {
+    var mg = mgState();
+    if (!key) return;
+    if (kind === 'toplist') {
+      mg.openT = (mg.openT === key) ? '' : key;
+      mgRenderToplist();
+      var t = key.split('|');
+      mgFocusCat('toplistBody', t[0], t[1]);
+      return;
+    }
+    mg.openH = (mg.openH === key) ? '' : key;
+    if (mg.openH && mg.chipSel[key] == null) mg.chipSel[key] = 0;
+    mgRenderHotlist();
+    var h = key.split('|');
+    mgFocusCat('hotlistBody', h[0], h[1]);
+    if (!mg.openH) return;
+    var gi = Number(h[1]);
+    mgLoadSheets(h[0], gi, mg.chipSel[key] || 0).then(function () {
+      if (state.view === 'hotlist' && mg.openH === key) mgRenderHotlist();
+    });
+  }
+
+  function mgPickChip(pid, gi, idx) {
+    var mg = mgState();
+    var key = pid + '|' + gi;
+    mg.chipSel[key] = Number(idx);
+    mg.openH = key;
+    mgRenderHotlist();
+    mgLoadSheets(pid, gi, Number(idx)).then(function () {
+      if (state.view === 'hotlist' && mg.openH === key) mgRenderHotlist();
+    });
+  }
+
+  /* ---------- 平台音乐分类：四个平台常显，分类全部是卡片 ---------- */
+  function platCardHtml(platform, card) {
+    var art = safeArt(card.artwork || '');
+    var pm = PLATFORM_MAP[platform] || {};
+    return '<button type="button" class="mg-card plat-card cat-card" data-plat="' + esc(platform) + '" data-key="' + esc(card.catKey || extractCatKey(card.id)) + '">' +
+      (art
+        ? '<img loading="lazy" src="' + esc(art) + '" alt="">'
+        : '<div class="song-cover" style="width:100%;height:112px;border-radius:0;font-size:26px">♪</div>') +
+      '<span class="mg-badge" style="background:' + esc(pm.color || '#5a5a5a') + '">' + esc(pm.short || platform) + '</span>' +
+      '<div class="cat-play">▶</div>' +
+      '<div class="cat-body">' +
+        '<div class="cat-title">' + esc(card.title || '音乐分类') + '</div>' +
+        '<div class="cat-sub">' + esc(card.description || '每页 100 首 · 点击查看') + '</div>' +
+      '</div>' +
+    '</button>';
+  }
+
+  function renderPlatformAcc() {
+    var box = $('categoryGrid');
+    if (!box) return;
+    box.className = 'rec-body plat-box';
+    var html = PLATFORMS.map(function (p) {
+      var cards = state.cards[p.id];
+      var inner;
+      if (!cards) {
+        inner = '<div class="rec-loading"><span class="spinner"></span>正在加载' + esc(p.label) + '分类…</div>';
+        if (!state.cardPromises[p.id]) {
+          ensureCards(p.id).then(function () {
+            if (state.view === 'home') renderPlatformAcc();
+          }).catch(function () {
+            if (state.view === 'home') renderPlatformAcc();
+          });
+        }
+      } else if (!cards.length) {
+        inner = '<div class="rec-loading">' + esc(p.label) + '暂时没有分类，点右上角“更新”重试</div>';
+      } else {
+        inner = '<div class="category-grid">' + cards.map(function (c) { return platCardHtml(p.id, c); }).join('') + '</div>';
+      }
+      return mgBlockHtml(p.id, p.label, (cards && cards.length ? (cards.length + ' 个分类') : '加载中'), '', inner);
+    }).join('');
+    box.innerHTML = html;
+  }
+
+  function mgTogglePlat(pid) {
+    if (pid) state.platform = pid;
+    renderPlatformAcc();
+  }
+
+  function mgOpenPlatCard(el) {
+    var plat = el.getAttribute('data-plat');
+    var key = el.getAttribute('data-key');
+    var cards = state.cards[plat] || [];
+    var card = cards.filter(function (c) { return (c.catKey || extractCatKey(c.id)) === key; })[0];
+    if (card) openDetail(plat, card, { from: 'platform' });
+  }
+
+  function mgOpenCard(el) {
+    var key = el.getAttribute('data-mgkey');
+    var mg = mgState();
+    var hit = mg.cards[key];
+    if (!hit) return;
+    openDetail(hit.platform, hit.card, { from: key.indexOf('hotlist') === 0 ? 'hotlist' : 'toplist' });
+  }
+
+  function mgBindUI() {
+    document.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var head = t.closest('.mg-cat-card');
+      if (head) {
+        e.preventDefault(); e.stopPropagation();
+        mgToggle(head.getAttribute('data-mgcat'), head.getAttribute('data-plat') + '|' + head.getAttribute('data-gi'));
+        return;
+      }
+      var chip = t.closest('.mg-chip');
+      if (chip) {
+        e.preventDefault(); e.stopPropagation();
+        mgPickChip(chip.getAttribute('data-plat'), chip.getAttribute('data-gi'), chip.getAttribute('data-idx'));
+        return;
+      }
+      var card = t.closest('.mg-card');
+      if (card) {
+        e.preventDefault(); e.stopPropagation();
+        if (card.classList.contains('plat-card')) mgOpenPlatCard(card);
+        else mgOpenCard(card);
+        return;
+      }
+      var phead = t.closest('.plat-head');
+      if (phead) {
+        e.preventDefault(); e.stopPropagation();
+        mgTogglePlat(phead.getAttribute('data-plat'));
+        return;
+      }
+      if (t.closest('#mgTopRetry')) { e.preventDefault(); e.stopPropagation(); goToplist(true); return; }
+      if (t.closest('#mgHotRetry')) { e.preventDefault(); e.stopPropagation(); goHotlist(true); return; }
+      if (t.closest('#toplistRefreshBtn')) { e.preventDefault(); e.stopPropagation(); goToplist(true); return; }
+      if (t.closest('#hotlistRefreshBtn')) { e.preventDefault(); e.stopPropagation(); goHotlist(true); return; }
+    }, true);
+  }
+
+  renderCategories = renderPlatformAcc;
 
   function boot() {
     installNativeAdapter();
@@ -2963,6 +3446,7 @@ function openRecCard(list, card, from) {
     state.favUpdated = Number(localStorage.getItem(FAV_TIME_KEY) || 0);
     bindAudio();
     bindUI();
+    mgBindUI();
     renderPlatforms();
     renderStartPlatforms();
     renderQueueCount();

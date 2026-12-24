@@ -69,7 +69,9 @@
     <div class="top-nav" id="topNav">
       <button type="button" data-nav="rec">🔥 推荐</button>
       <button type="button" data-nav="radio">📻 电台</button>
-      <button type="button" data-nav="home">☰ 音乐分类</button>
+      <button type="button" data-nav="toplist">🏆 排行榜</button>
+      <button type="button" data-nav="hotlist">📀 热门歌单</button>
+      <button type="button" data-nav="home">☰ 平台分类</button>
       <button type="button" data-nav="favs">❤ 我的收藏</button>
     </div>
     <div class="platform-row" id="platformRow"></div>
@@ -105,15 +107,37 @@
       <div id="radioBody" class="rec-body"><div class="empty-box">正在准备电台频道…</div></div>
     </section>
 
+    <section id="toplistView" class="view">
+      <div class="section-head">
+        <div>
+          <h2>🏆 排行榜</h2>
+          <p class="muted">酷狗、酷我、番茄、汽水四个平台分区排在一页：平台名一直显示，点榜单分类卡片展开</p>
+        </div>
+        <button id="toplistRefreshBtn" class="ghost-btn" type="button">⟳ 更新</button>
+      </div>
+      <div id="toplistBody" class="rec-body"><div class="empty-box">正在汇集四个平台的榜单…</div></div>
+    </section>
+
+    <section id="hotlistView" class="view">
+      <div class="section-head">
+        <div>
+          <h2>📀 热门歌单</h2>
+          <p class="muted">四个平台的歌单分类按平台分区块放在一页：平台不折叠，点歌单分类卡片展开挑标签</p>
+        </div>
+        <button id="hotlistRefreshBtn" class="ghost-btn" type="button">⟳ 更新</button>
+      </div>
+      <div id="hotlistBody" class="rec-body"><div class="empty-box">正在汇集四个平台的歌单分类…</div></div>
+    </section>
+
     <section id="homeView" class="view">
       <div class="section-head">
         <div>
           <h2>平台音乐分类</h2>
-          <p class="muted">每类第 1 页 100 首，向下滚动自动加载下一页，直到平台最大数量</p>
+          <p class="muted">四个平台常显在一页，每个平台的分类都做成卡片，点卡片直接进歌单</p>
         </div>
         <button id="homeRefreshBtn" class="ghost-btn" type="button">⟳ 更新</button>
       </div>
-      <div id="categoryGrid" class="category-grid">
+      <div id="categoryGrid" class="rec-body">
         <div class="empty-box">正在准备四个音乐平台…</div>
       </div>
     </section>

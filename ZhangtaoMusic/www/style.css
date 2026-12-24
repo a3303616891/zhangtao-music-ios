@@ -288,3 +288,34 @@ button{cursor:pointer}
 .rec-body .rec-acc .category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (min-width:620px){.rec-body .rec-acc .category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:900px){.rec-body .rec-acc .category-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* ===== 四平台合并界面 ===== */
+.mg-card{position:relative}
+.mg-badge{position:absolute;left:8px;top:8px;z-index:2;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;color:#06120b;letter-spacing:.5px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.mg-plat{margin:4px 0 14px}
+.mg-plat-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:var(--text);margin:6px 2px 8px}
+.mg-dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.mg-plat-count{font-size:11px;font-weight:600;color:var(--muted)}
+.mg-chip{display:inline-flex;align-items:center;gap:6px}
+.mg-chip-plat{display:inline-block;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:800;color:#06120b}
+.plat-box{display:block}
+.plat-head .rec-acc-title{font-weight:900;letter-spacing:.5px}
+
+/* ===== 平台常显 + 小分类卡片 ===== */
+.mg-block{margin:0 0 16px;padding:10px 10px 4px;border-radius:16px;background:rgba(255,255,255,.028);border:1px solid rgba(201,162,94,.16)}
+.mg-block-head{display:flex;align-items:center;gap:9px;padding:2px 4px 10px}
+.mg-block-title{font-size:16px;font-weight:900;letter-spacing:.5px}
+.mg-block-count{margin-left:auto;font-size:11px;font-weight:700;color:#a78f5f;background:rgba(201,162,94,.14);border-radius:10px;padding:3px 9px}
+.mg-cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:9px;padding:0 0 10px}
+@media (max-width:420px){.mg-cat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mg-cat-card{display:flex;align-items:center;gap:7px;padding:12px 11px;border-radius:13px;border:1px solid rgba(201,162,94,.28);
+  background:linear-gradient(180deg,rgba(255,255,255,.085),rgba(255,255,255,.035));color:#f0e6d2;
+  font:inherit;font-size:14px;font-weight:800;text-align:left;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.22);min-height:52px}
+.mg-cat-card:active{transform:scale(.985)}
+.mg-cat-card.open{border-color:#c9a25e;background:linear-gradient(180deg,rgba(201,162,94,.24),rgba(201,162,94,.09));color:#fff4dd}
+.mg-cat-name{flex:1 1 auto;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mg-cat-num{flex:0 0 auto;font-size:11px;font-weight:700;color:#a78f5f}
+.mg-cat-caret{flex:0 0 auto;font-size:11px;color:#c9a25e}
+.mg-cat-body{padding:2px 0 10px}
+.mg-cat-body .rec-tag-row{margin-bottom:8px}
+
