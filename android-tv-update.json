@@ -1,20 +1,20 @@
 {
   "type": "ztmusic_update",
   "v": 1,
-  "publishedAt": 1798127243214,
+  "publishedAt": 1798131087922,
   "android": {
-    "version": "1.4.2-tv1",
-    "versionCode": 8,
-    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=8",
+    "version": "1.4.3-tv1",
+    "versionCode": 9,
+    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=9",
     "urls": [
-      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=8",
-      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=8",
-      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=8"
+      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=9",
+      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=9",
+      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=9"
     ],
-    "sha256": "bb6041d8191eb249cf9b58631efa64a3cac6face378f43f0227d33b0e98cdcc7",
-    "size": 2763525,
-    "notes": "您好！张涛音乐电视版更新说明：\n\n【v1.4.2-tv1 本次更新 · 分类页与遥控细节】\n1. 排行榜：酷我、酷狗、番茄、汽水四个平台分区排在一页，平台名常显不折叠；每张卡片是一类榜单，点卡片展开，点榜单进歌曲列表。\n2. 热门歌单：四个平台分区块排在一页，点歌单分类卡片展开标签和歌单。\n3. 平台音乐分类：首页四个平台常显，每个平台下的分类全部做成卡片（不再是横条），点分类卡片直接进歌单列表。\n4. 遥控器：上下左右按画面位置直接移动，同一排左右可直达、同一列上下可直达，不用绕整页一圈；同一行/列到底后再按会停在原地，不会跳走。\n5. 首页顶部提示 3 秒自动消失、主界面人物完整显示、播放控制靠左、酷我/爱心/词靠右，均保持不变。\n6. 安装包：v1.4.2-tv1（versionCode 8），大小 2,763,525 字节，SHA256 BB6041D8191EB249CF9B58631EFA64A3CAC6FACE378F43F0227D33B0E98CDCC7。\n7. 覆盖安装不会清除收藏和登录状态。",
+    "sha256": "b5d2165fc03d4a879a71951c887663a9f981960fed7aaf82e5fa781ef8deab1e",
+    "size": 2812854,
+    "notes": "张涛音乐电视版 v1.4.3-tv1 已发布，建议更新到最新版本，修复问题并提升使用体验。",
     "minAndroid": "7.0",
-    "publishedAt": 1798127243214
+    "publishedAt": 1798131087922
   }
 }
