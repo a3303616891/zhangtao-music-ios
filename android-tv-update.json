@@ -1,20 +1,20 @@
 {
   "type": "ztmusic_update",
   "v": 1,
-  "publishedAt": 1798117726095,
+  "publishedAt": 1798125277254,
   "android": {
-    "version": "1.4.0-tv1",
-    "versionCode": 6,
-    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=6",
+    "version": "1.4.1-tv1",
+    "versionCode": 7,
+    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=7",
     "urls": [
-      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=6",
-      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=6",
-      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=6"
+      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=7",
+      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=7",
+      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=7"
     ],
-    "sha256": "2f176b43acb631c93d3df6d3251c1d523514cdb195ab051e00077edf749a0995",
-    "size": 2656588,
-    "notes": "【张涛音乐 电视版 v1.4.0-tv1（2026-12-24）】\n1. 电台页改成和酷我官方一样的 17 个分类：推荐、时段、心情、经典、DJ、电台、国风、轻音、儿童、店铺、场景、人群、主题、曲风、车载、语种、乐器，默认全部折叠，屏幕上只显示一排分类标题。\n2. 遥控选中分类按【确定】展开，里面是这个分类的标签（时段：清晨/工作/睡眠/通勤；心情：伤感/解压/励志/开心/甜蜜/思念；语种：华语/欧美/韩语/粤语/日语等），左右移到标签按【确定】换一批频道，选中频道卡片按【确定】进节目列表。\n3. 只展开一个分类，点开新分类会自动收起上一个；再按一次【确定】收起，页面回到折叠状态；进入频道再返回会保留刚才展开的分类，金色焦点停在分类标题上。\n4. 推荐页折叠分类、音乐分类页、遥控上下循环、主界面 3 秒提示、照片完整显示、底部播放控制都保持不变。\n5. 安装包：v1.4.0-tv1（versionCode 6），大小 2,656,588 字节，SHA256 2F176B43ACB631C93D3DF6D3251C1D523514CDB195AB051E00077EDF749A0995。",
+    "sha256": "7ea1287b5ae9c08da29630fea371ae52fc0f0a3270891f3f21436c1585603b15",
+    "size": 2722482,
+    "notes": "您好！张涛音乐电视版更新说明：\n\n【v1.4.1-tv1 本次更新 · 界面整体改版】\n1. 排行榜：酷狗、酷我、番茄、汽水四个平台分区排在一页，平台名常显不折叠；下面每张卡片是一类榜单（官方榜/特色榜/场景榜/语言榜/全球榜/热门榜单），点卡片展开这类榜单，点榜单进歌曲列表。\n2. 热门歌单：四个平台分区块排在一页，点歌单分类卡片展开标签和歌单。\n3. 平台分类：四个平台常显，分类全部做成卡片，不再是横条标题行，点卡片直接进歌单。\n4. 遥控器方向键改成按画面位置直接移动：同一排左右可以直接按到，同一列上下可以直接按到，不用绕一圈遍历。\n5. 首页提示 3 秒自动消失、主界面人物显示完整、播放控制与后台听歌保持不变；覆盖安装不会清除收藏和登录状态。\n6. 安装包：v1.4.1-tv1（versionCode 7），大小 2,722,482 字节，SHA256 7EA1287B5AE9C08DA29630FEA371AE52FC0F0A3270891F3F21436C1585603B15。",
     "minAndroid": "7.0",
-    "publishedAt": 1798117726095
+    "publishedAt": 1798125277254
   }
 }
