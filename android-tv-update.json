@@ -1,20 +1,20 @@
 {
   "type": "ztmusic_update",
   "v": 1,
-  "publishedAt": 1798113515765,
+  "publishedAt": 1798113581587,
   "android": {
-    "version": "1.3.8-tv1",
-    "versionCode": 4,
-    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=4",
+    "version": "1.3.9-tv1",
+    "versionCode": 5,
+    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=5",
     "urls": [
-      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=4",
-      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=4",
-      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=4"
+      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=5",
+      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=5",
+      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=5"
     ],
-    "sha256": "7cf2ad0bd319b83c61f1656c66a4e2ac1f5a273da4a75a1461eab4d0bdd9398f",
-    "size": 2557842,
-    "notes": "张涛音乐电视版 v1.3.8-tv1 已发布，建议更新到最新版本，修复问题并提升使用体验。",
+    "sha256": "7c4fa9a6ab3f7ca5c760a81f735dd8050d50438eb24a9eab3a72f04adad3e706",
+    "size": 2607214,
+    "notes": "【张涛音乐 电视版 v1.3.9-tv1（2026-12-24）】\n1. 推荐页改成酷我官方分类排版：热门标签、专区、主题、心情、场景、年代、曲风、语种等分类，默认全部折叠，屏幕上只显示一排分类标题。\n2. 遥控器选中某个分类按【确定】展开，里面是该分类下的标签（经典老歌专区、DJ专区、国风专区、影视专区、动漫专区等）；左右移动到标签上按【确定】换一批歌单，选中卡片按【确定】看整张歌单。\n3. 只展开一个分类，点开新分类会自动收起上一个；再按一次【确定】收起，页面回到折叠状态。\n4. 展开/收起后金色焦点会停在刚才的分类标题上，不会丢焦点；从歌单返回推荐页会保留刚才展开的分类。\n5. 电台页、音乐分类页、遥控上下循环、主界面 3 秒提示、照片完整显示、底部播放控制保持不变。",
     "minAndroid": "7.0",
-    "publishedAt": 1798113515765
+    "publishedAt": 1798113581587
   }
 }
