@@ -1,7 +1,7 @@
 {
   "type": "ztmusic_update",
   "v": 1,
-  "publishedAt": 1798131567575,
+  "publishedAt": 1798131639640,
   "android": {
     "version": "1.4.4-tv1",
     "versionCode": 10,
@@ -15,6 +15,6 @@
     "size": 2812854,
     "notes": "张涛音乐电视版 v1.4.4-tv1 已发布，建议更新到最新版本，修复问题并提升使用体验。",
     "minAndroid": "7.0",
-    "publishedAt": 1798131567575
+    "publishedAt": 1798131639640
   }
 }
