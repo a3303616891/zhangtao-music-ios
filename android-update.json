@@ -1,20 +1,20 @@
 {
   "type": "ztmusic_update",
   "v": 1,
-  "publishedAt": 1798113571309,
+  "publishedAt": 1798117617013,
   "android": {
-    "version": "1.3.7",
-    "versionCode": 11,
-    "url": "https://a3303616891.github.io/zhangtao-music-ios/u.apk?v=11",
+    "version": "1.3.8",
+    "versionCode": 12,
+    "url": "https://a3303616891.github.io/zhangtao-music-ios/u.apk?v=12",
     "urls": [
-      "https://a3303616891.github.io/zhangtao-music-ios/u.apk?v=11",
-      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u.apk?v=11",
-      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u.apk?v=11"
+      "https://a3303616891.github.io/zhangtao-music-ios/u.apk?v=12",
+      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u.apk?v=12",
+      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u.apk?v=12"
     ],
-    "sha256": "e66cf8569c2da1387370e800f9a81623cdaa447792bfb80c310152322c7c942a",
-    "size": 2123829,
-    "notes": "您好！张涛音乐安卓版更新说明：\n\n【v1.3.7 本次更新】\n1. 推荐页改成酷我官方的分类排版：热门标签、专区、主题、心情、场景、年代、曲风、语种等分类，默认全部折叠在一起，页面上只看到分类标题。\n2. 想听哪一类就点哪个分类标题展开，展开后里面是这一类下的标签（比如专区里有经典老歌专区、DJ专区、国风专区、影视专区、动漫专区等），点标签就换一批对应歌单，再点卡片看整张歌单。\n3. 同一时间只展开一个分类，点开新的分类会自动收起上一个；再点一下标题就能收起，页面恢复成一排折叠标题，不会一直占着屏幕。\n4. 收起后焦点留在刚才的分类标题上，从歌单里返回推荐页会保留刚才展开的分类，继续选不会迷路。\n5. 电台页、音乐分类页、后台听歌、锁屏控制、收藏与账号同步、在线更新提醒都保持不变；覆盖安装不会清除收藏和登录状态。\n6. 安装包：v1.3.7（versionCode 11），大小 2,123,829 字节，SHA256 E66CF8569C2DA1387370E800F9A81623CDAA447792BFB80C310152322C7C942A。",
+    "sha256": "f83e6c06816ab142600d4c05a10692ec37d9583dd2b708d96548ab2d6ec204b5",
+    "size": 2164939,
+    "notes": "张涛音乐安卓版 v1.3.8 已发布，建议更新到最新版本，修复问题并提升使用体验。",
     "minAndroid": "7.0",
-    "publishedAt": 1798113571309
+    "publishedAt": 1798117617013
   }
 }
