@@ -69,6 +69,12 @@
     recGroups: null,
     recPromise: null,
     recSource: { lists: [] },
+  recCats: null,
+  recCatsPromise: null,
+  recOpen: '',
+  recTagSel: {},
+  recSheets: {},
+  recTagLoading: {},
     radioSource: { lists: [] }
   };
 
@@ -903,16 +909,228 @@
     ).join('');
   }
 
+  /* ---------- 推荐页：按酷我官方排版做成折叠分类 ---------- */
+  function recCardFromSheet(sh, tagTitle, idx) {
+    if (!sh) return null;
+    let lid = (sh._ssrc && sh._ssrc.kuwo && sh._ssrc.kuwo.listId) || '';
+    if (!lid) lid = String(sh.id || '').replace('kuwo~pl~', '');
+    if (!lid) return null;
+    const art = sh.artwork || sh.coverImg || '';
+    return {
+      id: 'kwpl::' + lid,
+      platform: 'kuwo',
+      title: sh.title || ('酷我推荐歌单 · ' + tagTitle),
+      artist: sh.artist || '',
+      artwork: art,
+      coverImg: art,
+      description: '推荐歌单 · ' + tagTitle + (sh.artist ? ' · ' + sh.artist : '') + ' · 点击查看歌曲'
+    };
+  }
+
+  function recCardHtml(card, key, ci) {
+    const art = safeArt(card.artwork || card.coverImg);
+    return '<button type="button" class="cat-card" data-tagid="' + esc(key) + '" data-ci="' + ci + '">' +
+      (art ? '<img loading="lazy" src="' + esc(art) + '" alt="">' : '<div class="song-cover" style="width:100%;height:112px;border-radius:0;font-size:26px">♪</div>') +
+      '<div class="cat-play">▶</div>' +
+      '<div class="cat-body">' +
+        '<div class="cat-title">' + esc(card.title || '') + '</div>' +
+        '<div class="cat-sub">' + esc(card.description || '点击查看歌曲') + '</div>' +
+      '</div>' +
+    '</button>';
+  }
+
+  function recCatKeyOf(cat) {
+    if (cat && cat.fixedKey) return cat.fixedKey;
+    const tags = (cat && cat.tags) || [];
+    const sel = state.recTagSel[cat.title] || (tags[0] && tags[0].id) || '';
+    return sel;
+  }
+
+  function recAccItemHtml(cat) {
+    const tags = (cat.tags || []).filter(function (t) { return t && t.title; });
+    const open = cat.title === state.recOpen;
+    const selId = state.recTagSel[cat.title] || (tags[0] && tags[0].id) || '';
+    const key = cat.fixedKey || selId;
+    const cards = key ? state.recSheets[key] : null;
+    const countTxt = cat.fixedKey ? ((cat.cards || []).length + ' 张歌单') : (tags.length + ' 个分类');
+    let body = '';
+    if (open) {
+      const chips = tags.length
+        ? '<div class="rec-tag-row">' + tags.slice(0, 24).map(function (t) {
+            return '<button type="button" class="rec-tag' + (t.id === selId ? ' active' : '') + '" data-cat="' + esc(cat.title) + '" data-tag="' + esc(t.id) + '">' + esc(t.title) + '</button>';
+          }).join('') + '</div>'
+        : '';
+      let grid;
+      if (cards === null || cards === undefined) {
+        const curTag = tags.filter(function (t) { return t.id === selId; })[0];
+        grid = '<div class="rec-loading"><span class="spinner"></span>正在加载“' + esc((curTag && curTag.title) || cat.title) + '”歌单…</div>';
+      } else if (!cards.length) {
+        grid = '<div class="rec-loading">这个分类暂时没有取到歌单，换个标签试试</div>';
+      } else {
+        grid = '<div class="category-grid rec-sheet-grid">' + cards.map(function (c, ci) { return recCardHtml(c, key, ci); }).join('') + '</div>';
+      }
+      body = '<div class="rec-acc-body">' + chips + grid + '</div>';
+    }
+    return '<div class="rec-acc-item' + (open ? ' open' : '') + '" data-cat="' + esc(cat.title) + '">' +
+      '<button type="button" class="rec-acc-head" data-cat="' + esc(cat.title) + '">' +
+        '<span class="rec-acc-caret">' + (open ? '▾' : '▸') + '</span>' +
+        '<span class="rec-acc-title">' + esc(cat.title) + '</span>' +
+        '<span class="rec-acc-count">' + esc(countTxt) + '</span>' +
+      '</button>' + body + '</div>';
+  }
+
+  function renderRecAcc(box) {
+    const cats = state.recCats || [];
+    if (!box) return;
+    if (!cats.length) {
+      box.innerHTML = '<div class="empty-box">暂时没有取到推荐分类，请点右上角“换一批”重试</div>';
+      return;
+    }
+    box.innerHTML = '<div class="rec-acc">' +
+      cats.map(recAccItemHtml).join('') + '</div>';
+  }
+
+  function recFocusSelector(sel) {
+    if (!sel) return;
+    if (!window.__ZT_TV_MODE__) return;
+    try {
+      if (typeof window.__ztTvFocusSelector === 'function') window.__ztTvFocusSelector(sel);
+    } catch (e) {}
+  }
+  function focusRecHead(catTitle) {
+    recFocusSelector('.rec-acc-head[data-cat="' + String(catTitle || '').replace(/["\\]/g, '\\$&') + '"]');
+  }
+  function focusRecTag(catTitle, tagId) {
+    recFocusSelector('.rec-tag[data-cat="' + String(catTitle || '').replace(/["\\]/g, '\\$&') + '"][data-tag="' + String(tagId || '').replace(/["\\]/g, '\\$&') + '"]');
+  }
+
+  async function legacyRecCats(plugin) {
+    const groups = await plugin.getTopLists();
+    const out = [];
+    (Array.isArray(groups) ? groups : []).forEach(function (g) {
+      const title = String((g && g.title) || '');
+      const data = (g && Array.isArray(g.data)) ? g.data : [];
+      if (!data.length) return;
+      if (title.indexOf('音乐分类') >= 0) return;
+      const key = 'L:' + title;
+      state.recSheets[key] = data;
+      out.push({ title: title || '推荐', tags: [], cards: data, fixedKey: key });
+    });
+    return out;
+  }
+
+  async function ensureRecCats(force) {
+    const plugin = state.plugins.kuwo;
+    if (!plugin) throw new Error('酷我音乐插件还没有准备好，请稍后重试');
+    if (!force && state.recCats && state.recCats.length) return state.recCats;
+    if (!force && state.recCatsPromise) return state.recCatsPromise;
+    const p = Promise.resolve()
+      .then(async function () {
+        let cats = [];
+        let pinned = [];
+        if (typeof plugin.getRecommendSheetTags === 'function') {
+          const r = await plugin.getRecommendSheetTags();
+          const groups = (r && Array.isArray(r.data)) ? r.data : [];
+          pinned = ((r && Array.isArray(r.pinned)) ? r.pinned : []).filter(function (t) { return t && t.title; })
+            .map(function (t) { return { id: String(t.id), title: String(t.title), digest: String(t.digest || "") }; });
+          groups.forEach(function (g) {
+            if (!g || !Array.isArray(g.data) || !g.data.length) return;
+            cats.push({
+              title: String(g.title || '分类'),
+              tags: g.data.filter(function (t) { return t && t.title; }).map(function (t) { return { id: String(t.id), title: String(t.title), digest: String(t.digest || "") }; })
+            });
+          });
+        }
+        if (pinned.length) cats = [{ title: '热门标签', tags: pinned }].concat(cats);
+        if (!cats.length) cats = await legacyRecCats(plugin);
+        state.recCats = cats;
+        state.recCatsPromise = null;
+        return cats;
+      })
+      .catch(function (e) { state.recCatsPromise = null; throw e; });
+    state.recCatsPromise = p;
+    return p;
+  }
+
+  async function loadRecTag(tag) {
+    const plugin = state.plugins.kuwo;
+    if (!plugin || !tag || !tag.id) return [];
+    if (state.recSheets[tag.id]) return state.recSheets[tag.id];
+    if (state.recTagLoading[tag.id]) return state.recTagLoading[tag.id];
+    if (typeof plugin.getRecommendSheetsByTag !== 'function') { state.recSheets[tag.id] = []; return []; }
+    const p = Promise.resolve()
+      .then(function () { return plugin.getRecommendSheetsByTag({ id: tag.id, title: tag.title, digest: tag.digest }, 1); })
+      .then(function (r) {
+        const arr = (r && Array.isArray(r.data)) ? r.data : [];
+        const cards = arr.map(function (sh, i) { return recCardFromSheet(sh, tag.title || '', i); })
+          .filter(Boolean).slice(0, 12);
+        state.recSheets[tag.id] = cards;
+        delete state.recTagLoading[tag.id];
+        return cards;
+      })
+      .catch(function (e) {
+        delete state.recTagLoading[tag.id];
+        state.recSheets[tag.id] = [];
+        throw e;
+      });
+    state.recTagLoading[tag.id] = p;
+    return p;
+  }
+
+  async function toggleRecCat(catTitle) {
+    if (!catTitle) return;
+    state.recOpen = (state.recOpen === catTitle) ? '' : catTitle;
+    renderRecAcc($('recBody'));
+    focusRecHead(catTitle);
+    if (!state.recOpen) return;
+    const cat = (state.recCats || []).filter(function (c) { return c.title === catTitle; })[0];
+    if (!cat || cat.fixedKey) return;
+    const tags = cat.tags || [];
+    if (!tags.length) return;
+    const selId = state.recTagSel[catTitle] || tags[0].id;
+    state.recTagSel[catTitle] = selId;
+    if (state.recSheets[selId]) return;
+    const tag = tags.filter(function (t) { return t.id === selId; })[0] || tags[0];
+    try { await loadRecTag(tag); } catch (e) {}
+    if (state.view !== 'rec' || state.recOpen !== catTitle) return;
+    renderRecAcc($('recBody'));
+    focusRecHead(catTitle);
+  }
+
+  async function selectRecTag(catTitle, tagId) {
+    if (!catTitle || !tagId) return;
+    state.recTagSel[catTitle] = tagId;
+    state.recOpen = catTitle;
+    renderRecAcc($('recBody'));
+    if (!state.recSheets[tagId]) {
+      const cat = (state.recCats || []).filter(function (c) { return c.title === catTitle; })[0];
+      const tag = ((cat && cat.tags) || []).filter(function (t) { return t.id === tagId; })[0] || { id: tagId, title: '' };
+      try { await loadRecTag(tag); } catch (e) {}
+      if (state.view !== 'rec' || state.recOpen !== catTitle || state.recTagSel[catTitle] !== tagId) return;
+      renderRecAcc($('recBody'));
+    }
+    focusRecTag(catTitle, tagId);
+  }
+
   async function renderRecommend(force) {
     const box = $('recBody');
     if (!box) return;
-    if (force) state.recGroups = null;
-    if (!state.recSource || !state.recSource.lists || !state.recSource.lists.length) {
-      box.innerHTML = '<div class="empty-box"><span class="spinner"></span>正在加载酷我推荐歌单…</div>';
+    if (force) {
+      state.recCats = null;
+      state.recCatsPromise = null;
+      state.recSheets = {};
+      state.recTagLoading = {};
+      state.recOpen = '';
+      state.recTagSel = {};
+      state.recGroups = null;
     }
-    let groups = null;
+    if (!state.recCats || !state.recCats.length) {
+      box.innerHTML = '<div class="empty-box"><span class="spinner"></span>正在加载酷我推荐分类…</div>';
+    } else {
+      renderRecAcc(box);
+    }
     try {
-      groups = await ensureRecGroups(force);
+      await ensureRecCats(force);
     } catch (e) {
       if (state.view === 'rec') {
         box.innerHTML = '<div class="empty-box">推荐内容加载失败：' + esc(errMsg(e)) +
@@ -921,8 +1139,7 @@
       return;
     }
     if (state.view !== 'rec') return;
-    const lists = buildRecLists(groups, 'rec');
-    renderRecSections(box, lists, state.recSource, '暂时没有取到推荐歌单，请点右上角“换一批”重试');
+    renderRecAcc(box);
   }
 
   async function renderRadio(force) {
@@ -2349,23 +2566,36 @@
     });
     $('recRefreshBtn').addEventListener('click', () => { toast('正在换一批推荐…'); renderRecommend(true); });
     $('radioRefreshBtn').addEventListener('click', () => { toast('正在更新电台频道…'); renderRadio(true); });
-    const bindRecBox = (boxId, source, view) => {
-      const box = $(boxId);
-      if (!box) return;
-      box.addEventListener('click', (e) => {
+    const recViewBox = $('recBody');
+    if (recViewBox) {
+      recViewBox.addEventListener('click', (e) => {
         if (e.target.closest('#recRetryBtn')) { renderRecommend(true); return; }
+        const head = e.target.closest('.rec-acc-head');
+        if (head) { toggleRecCat(head.getAttribute('data-cat')); return; }
+        const chip = e.target.closest('.rec-tag');
+        if (chip) { selectRecTag(chip.getAttribute('data-cat'), chip.getAttribute('data-tag')); return; }
+        const cardEl = e.target.closest('.cat-card');
+        if (!cardEl) return;
+        const key = cardEl.getAttribute('data-tagid');
+        const ci = Number(cardEl.getAttribute('data-ci'));
+        const cards = state.recSheets[key] || [];
+        const card = cards[ci];
+        if (card) openDetail('kuwo', card, { from: 'rec' });
+      });
+    }
+    const radioViewBox = $('radioBody');
+    if (radioViewBox) {
+      radioViewBox.addEventListener('click', (e) => {
         if (e.target.closest('#radioRetryBtn')) { renderRadio(true); return; }
         const cardEl = e.target.closest('.cat-card');
         if (!cardEl) return;
         const gi = Number(cardEl.getAttribute('data-rg'));
         const ci = Number(cardEl.getAttribute('data-rc'));
-        const list = source.lists && source.lists[gi];
+        const list = state.radioSource.lists && state.radioSource.lists[gi];
         const card = list && list.cards && list.cards[ci];
-        if (card) openDetail('kuwo', card, { from: view });
+        if (card) openRecCard(list, card, 'radio');
       });
-    };
-    bindRecBox('recBody', state.recSource, 'rec');
-    bindRecBox('radioBody', state.radioSource, 'radio');
+    }
     $('searchBackBtn').addEventListener('click', goHome);
     $('detailRefreshBtn').addEventListener('click', () => { if (state.detail && !state.detail.loading) loadDetailPage(true); });
     $('playAllBtn').addEventListener('click', () => {
