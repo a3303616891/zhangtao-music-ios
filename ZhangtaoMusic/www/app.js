@@ -65,7 +65,11 @@
     suggestTimer: null,
     updateBusy: false,
     lyric: { key: '', song: null, lines: [], active: -1, loading: false, error: null, token: 0 },
-    lyricCache: {}
+    lyricCache: {},
+    recGroups: null,
+    recPromise: null,
+    recSource: { lists: [] },
+    radioSource: { lists: [] }
   };
 
   const ACCT_KEY = 'zt_acct_v1';
@@ -788,15 +792,16 @@
   /* ---------- views ---------- */
   function setView(view) {
     state.view = view;
-    ['start', 'home', 'detail', 'search', 'favs'].forEach((v) => {
+    ['start', 'rec', 'radio', 'home', 'detail', 'search', 'favs'].forEach((v) => {
       const el = $(v + 'View');
       if (el) el.classList.toggle('active', v === view);
     });
-    const navKey = (view === 'start' || view === 'favs') ? view : (view === 'home' ? 'home' : 'home');
+    const navKey = view;
     document.querySelectorAll('#topNav button').forEach((b) => {
-      b.classList.toggle('active', b.getAttribute('data-nav') === navKey && (view === 'start' || view === 'favs' || b.getAttribute('data-nav') === 'home'));
+      b.classList.toggle('active', b.getAttribute('data-nav') === navKey);
     });
-    if (view === 'start') {
+    const kuwoOnly = (view === 'start' || view === 'rec' || view === 'radio');
+    if (kuwoOnly) {
       $('platformRow').style.display = 'none';
     } else {
       $('platformRow').style.display = '';
@@ -814,9 +819,137 @@
     renderPlatforms();
     renderCategories();
   }
-  function goFavs() {
-    setView('favs');
-    renderFavs();
+  /* ---------- 推荐页 / 电台页（酷我） ---------- */
+  function goRec(force) {
+    setView('rec');
+    renderRecommend(force);
+  }
+  function goRadio(force) {
+    setView('radio');
+    renderRadio(force);
+  }
+
+  function cardTileHtml(card, gi, ci) {
+    const art = safeArt(card.artwork || card.coverImg);
+    return '<button type="button" class="cat-card" data-rg="' + gi + '" data-rc="' + ci + '">' +
+      (art ? '<img loading="lazy" src="' + esc(art) + '" alt="">' : '<div class="song-cover" style="width:100%;height:112px;border-radius:0;font-size:26px">♪</div>') +
+      '<div class="cat-play">▶</div>' +
+      '<div class="cat-body">' +
+        '<div class="cat-title">' + esc(card.title || '') + '</div>' +
+        '<div class="cat-sub">' + esc(card.description || '点击查看歌曲') + '</div>' +
+      '</div>' +
+    '</button>';
+  }
+
+  async function ensureRecGroups(force) {
+    const plugin = state.plugins.kuwo;
+    if (!plugin) throw new Error('酷我音乐插件还没有准备好，请稍后重试');
+    if (!force && state.recGroups) return state.recGroups;
+    if (!force && state.recPromise) return state.recPromise;
+    const p = Promise.resolve()
+      .then(() => plugin.getTopLists())
+      .then((groups) => {
+        const arr = (Array.isArray(groups) ? groups : []).filter((g) => g && Array.isArray(g.data) && g.data.length);
+        state.recGroups = arr;
+        state.recPromise = null;
+        return arr;
+      })
+      .catch((e) => { state.recPromise = null; throw e; });
+    state.recPromise = p;
+    return p;
+  }
+
+  function buildRecLists(groups, mode) {
+    const lists = [];
+    (groups || []).forEach((g) => {
+      const title = String((g && g.title) || '');
+      const data = (g && Array.isArray(g.data)) ? g.data : [];
+      if (!data.length) return;
+      if (mode === 'radio') {
+        if (title.indexOf('电台') >= 0) lists.push({ title: title, cards: data });
+        return;
+      }
+      if (title.indexOf('推荐') >= 0 || title.indexOf('热门歌单') >= 0) {
+        lists.push({ title: (title === '推荐' ? '推荐歌单 · 酷我精选' : '推荐歌单 · ' + title), cards: data });
+      }
+    });
+    if (mode === 'rec') {
+      let topCount = 0;
+      (groups || []).forEach((g) => {
+        const title = String((g && g.title) || '');
+        const data = (g && Array.isArray(g.data)) ? g.data : [];
+        if (!data.length) return;
+        if (title.indexOf('榜') < 0) return;
+        if (title.indexOf('推荐') >= 0 || title.indexOf('热门歌单') >= 0 || title.indexOf('电台') >= 0) return;
+        if (topCount >= 2) return;
+        topCount += 1;
+        lists.push({ title: '排行榜 · ' + title, cards: data.slice(0, 8) });
+      });
+    }
+    return lists;
+  }
+
+  function renderRecSections(box, lists, source, emptyMsg) {
+    if (!lists.length) {
+      box.innerHTML = '<div class="empty-box">' + emptyMsg + '</div>';
+      return;
+    }
+    source.lists = lists;
+    box.innerHTML = lists.map((l, gi) =>
+      '<div class="rec-group">' +
+        '<h3 class="rec-group-title">' + esc(l.title) + '</h3>' +
+        '<div class="category-grid">' + l.cards.map((c, ci) => cardTileHtml(c, gi, ci)).join('') + '</div>' +
+      '</div>'
+    ).join('');
+  }
+
+  async function renderRecommend(force) {
+    const box = $('recBody');
+    if (!box) return;
+    if (force) state.recGroups = null;
+    if (!state.recSource || !state.recSource.lists || !state.recSource.lists.length) {
+      box.innerHTML = '<div class="empty-box"><span class="spinner"></span>正在加载酷我推荐歌单…</div>';
+    }
+    let groups = null;
+    try {
+      groups = await ensureRecGroups(force);
+    } catch (e) {
+      if (state.view === 'rec') {
+        box.innerHTML = '<div class="empty-box">推荐内容加载失败：' + esc(errMsg(e)) +
+          '<br><br><button type="button" class="ghost-btn" id="recRetryBtn">点此重试</button></div>';
+      }
+      return;
+    }
+    if (state.view !== 'rec') return;
+    const lists = buildRecLists(groups, 'rec');
+    renderRecSections(box, lists, state.recSource, '暂时没有取到推荐歌单，请点右上角“换一批”重试');
+  }
+
+  async function renderRadio(force) {
+    const box = $('radioBody');
+    if (!box) return;
+    if (force) state.recGroups = null;
+    if (!state.radioSource || !state.radioSource.lists || !state.radioSource.lists.length) {
+      box.innerHTML = '<div class="empty-box"><span class="spinner"></span>正在加载酷我音乐电台…</div>';
+    }
+    let groups = null;
+    try {
+      groups = await ensureRecGroups(force);
+    } catch (e) {
+      if (state.view === 'radio') {
+        box.innerHTML = '<div class="empty-box">电台加载失败：' + esc(errMsg(e)) +
+          '<br><br><button type="button" class="ghost-btn" id="radioRetryBtn">点此重试</button></div>';
+      }
+      return;
+    }
+    if (state.view !== 'radio') return;
+    const lists = buildRecLists(groups, 'radio');
+    renderRecSections(box, lists, state.radioSource, '暂时没有取到电台频道，请点右上角“更新”重试');
+  }
+
+  function openRecCard(list, card, from) {
+    if (!card) return;
+    openDetail('kuwo', card, { from: from });
   }
   function renderStartPlatforms() {
     const box = $('startPlatforms');
@@ -944,9 +1077,12 @@
       reqId: reqId,
       autoPlay: !!opts.autoPlay,
       autoPlayed: false,
+      from: opts.from || 'home',
       desc: card.description || ''
     };
     setView('detail');
+    const backBtn = $('detailBackBtn');
+    if (backBtn) backBtn.textContent = (opts.from === 'rec') ? '‹ 返回推荐' : (opts.from === 'radio' ? '‹ 返回电台' : '‹ 返回分类');
     renderDetail();
     await loadDetailPage(true);
   }
@@ -2135,6 +2271,8 @@
       const nav = b.getAttribute('data-nav');
       if (nav === 'start') goStart();
       else if (nav === 'favs') goFavs();
+      else if (nav === 'rec') goRec();
+      else if (nav === 'radio') goRadio();
       else goHome();
     });
 
@@ -2203,7 +2341,31 @@
       toast('正在刷新' + (PLATFORM_MAP[state.platform] || {}).label + '分类…');
       ensureCards(state.platform, true).then(() => toast('分类已更新')).catch((e) => toast('更新失败：' + errMsg(e)));
     });
-    $('detailBackBtn').addEventListener('click', goHome);
+    $('detailBackBtn').addEventListener('click', () => {
+      const d = state.detail;
+      if (d && d.from === 'rec') { goRec(); return; }
+      if (d && d.from === 'radio') { goRadio(); return; }
+      goHome();
+    });
+    $('recRefreshBtn').addEventListener('click', () => { toast('正在换一批推荐…'); renderRecommend(true); });
+    $('radioRefreshBtn').addEventListener('click', () => { toast('正在更新电台频道…'); renderRadio(true); });
+    const bindRecBox = (boxId, source, view) => {
+      const box = $(boxId);
+      if (!box) return;
+      box.addEventListener('click', (e) => {
+        if (e.target.closest('#recRetryBtn')) { renderRecommend(true); return; }
+        if (e.target.closest('#radioRetryBtn')) { renderRadio(true); return; }
+        const cardEl = e.target.closest('.cat-card');
+        if (!cardEl) return;
+        const gi = Number(cardEl.getAttribute('data-rg'));
+        const ci = Number(cardEl.getAttribute('data-rc'));
+        const list = source.lists && source.lists[gi];
+        const card = list && list.cards && list.cards[ci];
+        if (card) openDetail('kuwo', card, { from: view });
+      });
+    };
+    bindRecBox('recBody', state.recSource, 'rec');
+    bindRecBox('radioBody', state.radioSource, 'radio');
     $('searchBackBtn').addEventListener('click', goHome);
     $('detailRefreshBtn').addEventListener('click', () => { if (state.detail && !state.detail.loading) loadDetailPage(true); });
     $('playAllBtn').addEventListener('click', () => {

@@ -259,3 +259,12 @@ button{cursor:pointer}
 
 /* ===== v1.3.1 品牌 logo 与电脑版一致（悬停金色外圈） ===== */
 @media (hover:hover){.brand:hover{box-shadow:0 0 0 2px rgba(232,201,135,.42),0 8px 22px rgba(0,0,0,.45);transform:translateY(-1px)}}
+
+/* ---------- 推荐页 / 电台页 ---------- */
+.rec-body{display:flex;flex-direction:column;gap:18px}
+.rec-group{display:flex;flex-direction:column;gap:8px}
+.rec-group-title{margin:0;font-size:15px;letter-spacing:.4px;color:var(--text);display:flex;align-items:center;gap:6px}
+.rec-group-title::before{content:"";width:4px;height:14px;border-radius:2px;background:linear-gradient(180deg,#f4dda3,#b88a3e)}
+.rec-body .category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:620px){.rec-body .category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:900px){.rec-body .category-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}

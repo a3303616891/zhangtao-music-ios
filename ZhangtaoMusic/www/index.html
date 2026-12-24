@@ -67,6 +67,8 @@
     </div>
     <div class="ai-hint" id="aiHint">AI 搜索：说“播放闽南语DJ”“来点经典老歌”“下一首”</div>
     <div class="top-nav" id="topNav">
+      <button type="button" data-nav="rec">🔥 推荐</button>
+      <button type="button" data-nav="radio">📻 电台</button>
       <button type="button" data-nav="home">☰ 音乐分类</button>
       <button type="button" data-nav="favs">❤ 我的收藏</button>
     </div>
@@ -79,6 +81,28 @@
         <div class="start-bg" role="img" aria-label="欣瑶音乐主界面背景"></div>
         <i class="sf-corner sf-tl"></i><i class="sf-corner sf-tr"></i><i class="sf-corner sf-bl"></i><i class="sf-corner sf-br"></i>
       </div>
+    </section>
+
+        <section id="recView" class="view">
+      <div class="section-head">
+        <div>
+          <h2>🔥 推荐</h2>
+          <p class="muted">酷我音乐推荐歌单，点卡片查看整张歌单，点歌曲即可播放</p>
+        </div>
+        <button id="recRefreshBtn" class="ghost-btn" type="button">⟳ 换一批</button>
+      </div>
+      <div id="recBody" class="rec-body"><div class="empty-box">正在准备推荐内容…</div></div>
+    </section>
+
+    <section id="radioView" class="view">
+      <div class="section-head">
+        <div>
+          <h2>📻 电台</h2>
+          <p class="muted">酷我音乐官方电台，选一个频道收听节目</p>
+        </div>
+        <button id="radioRefreshBtn" class="ghost-btn" type="button">⟳ 更新</button>
+      </div>
+      <div id="radioBody" class="rec-body"><div class="empty-box">正在准备电台频道…</div></div>
     </section>
 
     <section id="homeView" class="view">
