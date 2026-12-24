@@ -1142,29 +1142,212 @@
     renderRecAcc(box);
   }
 
-  async function renderRadio(force) {
-    const box = $('radioBody');
-    if (!box) return;
-    if (force) state.recGroups = null;
-    if (!state.radioSource || !state.radioSource.lists || !state.radioSource.lists.length) {
-      box.innerHTML = '<div class="empty-box"><span class="spinner"></span>正在加载酷我音乐电台…</div>';
+    /* ---------- 电台页：按酷我官方 17 组分类折叠（2026-12-24） ---------- */
+  var RADIO_CAT_DEF = [
+    { title: '推荐', fixed: 'rec' },
+    { title: '时段', tags: [['353', '清晨'], ['386', '工作'], ['354', '睡眠'], ['2202', '通勤']] },
+    { title: '心情', tags: [['146', '伤感'], ['62', '解压'], ['58', '励志'], ['143', '开心'], ['137', '甜蜜'], ['160', '思念']] },
+    { title: '经典', tags: [['1265', '经典'], ['155', '怀旧']] },
+    { title: 'DJ', tags: [['1', 'DJ专区', '43'], ['168', 'DJ']] },
+    { title: '电台', fixed: 'fm' },
+    { title: '国风', tags: [['12', '国风专区', '43'], ['127', '古风']] },
+    { title: '轻音', tags: [['173', '轻音乐'], ['241', '轻音助眠', '43'], ['577', '纯音乐']] },
+    { title: '儿童', tags: [['3', '儿童专区', '43'], ['171', '儿童']] },
+    { title: '店铺', tags: [['263', '店铺专用']] },
+    { title: '场景', tags: [['376', '开车'], ['366', '运动'], ['361', 'KTV'], ['382', '校园'], ['375', '旅行'], ['334', '广场舞'], ['1876', '学习']] },
+    { title: '人群', tags: [['637', '70后'], ['638', '80后'], ['639', '90后'], ['640', '00后'], ['382', '校园'], ['386', '工作']] },
+    { title: '主题', tags: [['2189', '短视频'], ['2200', '情歌'], ['2199', 'BGM'], ['2212', '演唱会'], ['1877', '游戏'], ['180', '影视'], ['1848', '翻唱']] },
+    { title: '曲风', tags: [['393', '流行'], ['391', '电子'], ['389', '摇滚'], ['392', '民谣'], ['387', '嘻哈'], ['397', '爵士'], ['390', '古典']] },
+    { title: '车载', tags: [['376', '开车'], ['2202', '通勤'], ['2214', 'Citywalk']] },
+    { title: '语种', tags: [['37', '华语'], ['35', '欧美'], ['1093', '韩语'], ['13', '粤语'], ['1091', '日语']] },
+    { title: '乐器', tags: [['578', '器乐'], ['577', '纯音乐'], ['390', '古典'], ['220', '佛乐']] }
+  ];
+
+  function radioCatList() {
+    if (!state.radioCatList) {
+      state.radioCatList = RADIO_CAT_DEF.map(function (c) {
+        return {
+          title: c.title,
+          fixed: c.fixed || '',
+          tags: (c.tags || []).map(function (t) {
+            return { id: String(t[0]), title: String(t[1]), digest: String(t[2] || '10000') };
+          })
+        };
+      });
     }
-    let groups = null;
-    try {
-      groups = await ensureRecGroups(force);
-    } catch (e) {
-      if (state.view === 'radio') {
-        box.innerHTML = '<div class="empty-box">电台加载失败：' + esc(errMsg(e)) +
-          '<br><br><button type="button" class="ghost-btn" id="radioRetryBtn">点此重试</button></div>';
-      }
-      return;
-    }
-    if (state.view !== 'radio') return;
-    const lists = buildRecLists(groups, 'radio');
-    renderRecSections(box, lists, state.radioSource, '暂时没有取到电台频道，请点右上角“更新”重试');
+    return state.radioCatList;
   }
 
-  function openRecCard(list, card, from) {
+  function radioCatByTitle(title) {
+    var arr = radioCatList();
+    for (var i = 0; i < arr.length; i++) { if (arr[i].title === title) return arr[i]; }
+    return null;
+  }
+
+  function radioSelTag(cat) {
+    var tags = (cat && cat.tags) || [];
+    if (!tags.length) return null;
+    var sel = (state.radioTagSel || {})[cat.title];
+    for (var i = 0; i < tags.length; i++) { if (tags[i].id === sel) return tags[i]; }
+    return tags[0];
+  }
+
+  function radioKeyOf(cat, tag) {
+    if (cat && cat.fixed) return 'F:' + cat.fixed;
+    return 'T:' + (tag ? tag.id : '');
+  }
+
+  function radioAccItemHtml(cat) {
+    var open = state.radioOpen === cat.title;
+    var tags = cat.tags || [];
+    var sel = radioSelTag(cat);
+    var key = radioKeyOf(cat, sel);
+    var cards = state.radioSheets ? state.radioSheets[key] : null;
+    var countTxt;
+    if (cat.fixed) {
+      countTxt = (cards && cards.length) ? (cards.length + ' 个频道') : '官方频道';
+    } else {
+      countTxt = tags.length + ' 个分类';
+    }
+    var body = '';
+    if (open) {
+      var chips = tags.length
+        ? '<div class="rec-tag-row">' + tags.map(function (t) {
+            return '<button type="button" class="rec-tag' + (sel && t.id === sel.id ? ' active' : '') + '" data-cat="' + esc(cat.title) + '" data-tag="' + esc(t.id) + '">' + esc(t.title) + '</button>';
+          }).join('') + '</div>'
+        : '';
+      var grid;
+      if (cards === null || cards === undefined) {
+        grid = '<div class="rec-loading"><span class="spinner"></span>正在加载“' + esc(cat.title) + '”频道…</div>';
+      } else if (!cards.length) {
+        grid = '<div class="rec-loading">这个分类暂时没有取到频道，换个标签试试</div>';
+      } else {
+        grid = '<div class="category-grid rec-sheet-grid">' + cards.map(function (c, ci) { return recCardHtml(c, key, ci); }).join('') + '</div>';
+      }
+      body = '<div class="rec-acc-body">' + chips + grid + '</div>';
+    }
+    return '<div class="rec-acc-item' + (open ? ' open' : '') + '" data-cat="' + esc(cat.title) + '">' +
+      '<button type="button" class="rec-acc-head" data-cat="' + esc(cat.title) + '">' +
+        '<span class="rec-acc-caret">' + (open ? '▾' : '▸') + '</span>' +
+        '<span class="rec-acc-title">' + esc(cat.title) + '</span>' +
+        '<span class="rec-acc-count">' + esc(countTxt) + '</span>' +
+      '</button>' + body + '</div>';
+  }
+
+  function renderRadioAcc() {
+    var box = $('radioBody');
+    if (!box) return;
+    box.innerHTML = '<div class="rec-acc">' + radioCatList().map(radioAccItemHtml).join('') + '</div>';
+  }
+
+  function focusRadioHead(catTitle) {
+    if (!window.__ZT_TV_MODE__) return;
+    try {
+      if (typeof window.__ztTvFocusSelector === 'function') {
+        window.__ztTvFocusSelector('#radioBody .rec-acc-head[data-cat="' + String(catTitle || '').replace(/["\\]/g, '\\$&') + '"]');
+      }
+    } catch (e) {}
+  }
+
+  async function ensureRadioFixed(force) {
+    if (!state.radioSheets) state.radioSheets = {};
+    if (!force && state.radioSheets['F:rec'] && state.radioSheets['F:fm']) return;
+    var plugin = state.plugins.kuwo;
+    if (!plugin) return;
+    var groups = await plugin.getTopLists();
+    var rec = [];
+    var fm = [];
+    (Array.isArray(groups) ? groups : []).forEach(function (g) {
+      var t = String((g && g.title) || '');
+      var d = (g && Array.isArray(g.data)) ? g.data : [];
+      if (!d.length) return;
+      if (t.indexOf('推荐') >= 0) rec = d.slice(0, 18);
+      else if (t.indexOf('电台') >= 0) fm = d.slice(0, 18);
+    });
+    state.radioSheets['F:rec'] = rec;
+    state.radioSheets['F:fm'] = fm;
+  }
+
+  async function loadRadioTag(cat, tag) {
+    var plugin = state.plugins.kuwo;
+    if (!plugin || !tag || !tag.id) return [];
+    var key = radioKeyOf(cat, tag);
+    if (state.radioSheets[key]) return state.radioSheets[key];
+    if (state.radioLoading[key]) return state.radioLoading[key];
+    var p = Promise.resolve()
+      .then(function () { return plugin.getRecommendSheetsByTag({ id: tag.id, title: tag.title, digest: tag.digest }, 1); })
+      .then(function (r) {
+        var arr = (r && Array.isArray(r.data)) ? r.data : [];
+        var cards = arr.map(function (sh, i) { return recCardFromSheet(sh, tag.title || '', i); })
+          .filter(Boolean).slice(0, 18);
+        state.radioSheets[key] = cards;
+        delete state.radioLoading[key];
+        return cards;
+      })
+      .catch(function (e) {
+        delete state.radioLoading[key];
+        state.radioSheets[key] = [];
+        throw e;
+      });
+    state.radioLoading[key] = p;
+    return p;
+  }
+
+  async function renderRadio(force) {
+    var box = $('radioBody');
+    if (!box) return;
+    if (force || !state.radioSheets) {
+      state.radioSheets = {};
+      state.radioLoading = {};
+      state.radioTagSel = {};
+      state.radioOpen = '';
+    }
+    renderRadioAcc();
+    try {
+      await ensureRadioFixed(force);
+    } catch (e) {}
+    if (state.view !== 'radio') return;
+    renderRadioAcc();
+  }
+
+  async function toggleRadioCat(catTitle) {
+    if (!catTitle) return;
+    state.radioOpen = (state.radioOpen === catTitle) ? '' : catTitle;
+    renderRadioAcc();
+    focusRadioHead(catTitle);
+    if (!state.radioOpen) return;
+    var cat = radioCatByTitle(catTitle);
+    if (!cat || cat.fixed) return;
+    var tag = radioSelTag(cat);
+    if (!tag) return;
+    if (!state.radioTagSel) state.radioTagSel = {};
+    state.radioTagSel[catTitle] = tag.id;
+    if (state.radioSheets[radioKeyOf(cat, tag)]) return;
+    try { await loadRadioTag(cat, tag); } catch (e) {}
+    if (state.view !== 'radio' || state.radioOpen !== catTitle) return;
+    renderRadioAcc();
+    focusRadioHead(catTitle);
+  }
+
+  async function selectRadioTag(catTitle, tagId) {
+    var cat = radioCatByTitle(catTitle);
+    if (!cat || !tagId) return;
+    var tag = null;
+    (cat.tags || []).forEach(function (t) { if (t.id === String(tagId)) tag = t; });
+    if (!tag) return;
+    if (!state.radioTagSel) state.radioTagSel = {};
+    state.radioTagSel[catTitle] = tag.id;
+    state.radioOpen = catTitle;
+    renderRadioAcc();
+    if (!state.radioSheets[radioKeyOf(cat, tag)]) {
+      try { await loadRadioTag(cat, tag); } catch (e) {}
+      if (state.view !== 'radio' || state.radioOpen !== catTitle) return;
+      renderRadioAcc();
+    }
+    focusRadioHead(catTitle);
+  }
+
+function openRecCard(list, card, from) {
     if (!card) return;
     openDetail('kuwo', card, { from: from });
   }
@@ -2587,13 +2770,17 @@
     if (radioViewBox) {
       radioViewBox.addEventListener('click', (e) => {
         if (e.target.closest('#radioRetryBtn')) { renderRadio(true); return; }
+        const head = e.target.closest('.rec-acc-head');
+        if (head) { toggleRadioCat(head.getAttribute('data-cat')); return; }
+        const chip = e.target.closest('.rec-tag');
+        if (chip) { selectRadioTag(chip.getAttribute('data-cat'), chip.getAttribute('data-tag')); return; }
         const cardEl = e.target.closest('.cat-card');
         if (!cardEl) return;
-        const gi = Number(cardEl.getAttribute('data-rg'));
-        const ci = Number(cardEl.getAttribute('data-rc'));
-        const list = state.radioSource.lists && state.radioSource.lists[gi];
-        const card = list && list.cards && list.cards[ci];
-        if (card) openRecCard(list, card, 'radio');
+        const key = cardEl.getAttribute('data-tagid');
+        const ci = Number(cardEl.getAttribute('data-ci'));
+        const cards = state.radioSheets[key] || [];
+        const card = cards[ci];
+        if (card) openDetail('kuwo', card, { from: 'radio' });
       });
     }
     $('searchBackBtn').addEventListener('click', goHome);
