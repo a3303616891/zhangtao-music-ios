@@ -1,20 +1,20 @@
 {
   "type": "ztmusic_update",
   "v": 1,
-  "publishedAt": 1798131639640,
+  "publishedAt": 1798133269741,
   "android": {
-    "version": "1.4.4-tv1",
-    "versionCode": 10,
-    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=10",
+    "version": "1.4.5-tv1",
+    "versionCode": 11,
+    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=11",
     "urls": [
-      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=10",
-      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=10",
-      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=10"
+      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=11",
+      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=11",
+      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=11"
     ],
-    "sha256": "e2ac613f10b55aa2f9c4de08de530ec9d14ecb2746c9f8fed39ba0f796576158",
-    "size": 2812854,
-    "notes": "张涛音乐电视版 v1.4.4-tv1 已发布，建议更新到最新版本，修复问题并提升使用体验。",
+    "sha256": "1f256d33bcc79a3e0476da12e67d94998d8baee4d6c35d63cab2273e432fc085",
+    "size": 2866279,
+    "notes": "张涛音乐电视版 v1.4.5-tv1 已发布，建议更新到最新版本，修复问题并提升使用体验。",
     "minAndroid": "7.0",
-    "publishedAt": 1798131639640
+    "publishedAt": 1798133269741
   }
 }
