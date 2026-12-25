@@ -1,20 +1,20 @@
 {
   "type": "ztmusic_update",
   "v": 1,
-  "publishedAt": 1798133349555,
+  "publishedAt": 1798177305270,
   "android": {
-    "version": "1.4.5-tv1",
-    "versionCode": 11,
-    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=11",
+    "version": "1.4.6-tv1",
+    "versionCode": 12,
+    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=12",
     "urls": [
-      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=11",
-      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=11",
-      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=11"
+      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=12",
+      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=12",
+      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=12"
     ],
-    "sha256": "1f256d33bcc79a3e0476da12e67d94998d8baee4d6c35d63cab2273e432fc085",
+    "sha256": "e0ae4256a417be7d8e21f5ef723171a7760f38f48445dd732febbac8d8bcb1a8",
     "size": 2866279,
-    "notes": "张涛音乐电视版 v1.4.5-tv1 已发布，建议更新到最新版本，修复问题并提升使用体验。",
+    "notes": "您好！张涛音乐电视版更新说明：\n\n【v1.4.6-tv1 本次更新 · 点哪提示哪 + 遥控原路返回】\n1. 顶部位置提示按点击路径显示，例如「酷我音乐分类 › 语言 › 华语」，不再笼统显示“排行榜 › 平台音乐分类”。\n2. 按返回一步一步原路走：先收起歌单回到「语言」那一屏（返回条显示「‹ 返回 酷我音乐分类」），再按一次回到平台层，最后一次回四平台排行榜；返回时停在原位、不跳回顶部。\n3. 收起歌单后，刚才按下的那个标签仍然是选中高亮，遥控可以直接接着按别的标签。\n4. 遥控器上下左右仍按画面位置直接移动，同一排左右可直达、同一列上下可直达，不用绕一圈；首页提示 3 秒自动消失、播放控制靠左、酷我/爱心/词靠右保持不变。\n5. 安装包：v1.4.6-tv1（versionCode 12），大小 2,866,279 字节，SHA256 E0AE4256A417BE7D8E21F5EF723171A7760F38F48445DD732FEBBAC8D8BCB1A8。\n6. 覆盖安装不会清除收藏和登录状态。",
     "minAndroid": "7.0",
-    "publishedAt": 1798133349555
+    "publishedAt": 1798177305270
   }
 }
