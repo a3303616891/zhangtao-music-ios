@@ -1,20 +1,20 @@
 {
   "type": "ztmusic_update",
   "v": 1,
-  "publishedAt": 1798133256777,
+  "publishedAt": 1798177199136,
   "android": {
-    "version": "1.4.2",
-    "versionCode": 16,
-    "url": "https://a3303616891.github.io/zhangtao-music-ios/u.apk?v=16",
+    "version": "1.4.3",
+    "versionCode": 17,
+    "url": "https://a3303616891.github.io/zhangtao-music-ios/u.apk?v=17",
     "urls": [
-      "https://a3303616891.github.io/zhangtao-music-ios/u.apk?v=16",
-      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u.apk?v=16",
-      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u.apk?v=16"
+      "https://a3303616891.github.io/zhangtao-music-ios/u.apk?v=17",
+      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u.apk?v=17",
+      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u.apk?v=17"
     ],
-    "sha256": "f9f33757a2ef4d3a45279a5166fad641fb426516870f6114f20b77d21bf9e42a",
-    "size": 2321212,
-    "notes": "张涛音乐安卓版 v1.4.2 已发布，建议更新到最新版本，修复问题并提升使用体验。",
+    "sha256": "4802a72e2b824b8f6952ea9d2a07ee44a4532d6ed47c908a146001f3fb2f0ecb",
+    "size": 2325308,
+    "notes": "张涛音乐安卓版 v1.4.3 已发布，建议更新到最新版本，修复问题并提升使用体验。",
     "minAndroid": "7.0",
-    "publishedAt": 1798133256777
+    "publishedAt": 1798177199136
   }
 }
