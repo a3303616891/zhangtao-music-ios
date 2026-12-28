@@ -319,3 +319,73 @@ button{cursor:pointer}
 .mg-cat-body{padding:2px 0 10px}
 .mg-cat-body .rec-tag-row{margin-bottom:8px}
 
+
+
+/* ===== 官方分区（大分区常显 + 标签卡片折叠） ===== */
+.mg-zone-list{display:flex;flex-direction:column;gap:10px;padding:2px 0 12px}
+.mg-zone{border:1px solid rgba(201,162,94,.22);border-radius:16px;
+  background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.025));padding:10px 10px 12px}
+.mg-zone.open{border-color:rgba(201,162,94,.55)}
+.mg-zone-head{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.mg-zone-ico{flex:0 0 auto;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:900;color:#20180a;background:linear-gradient(135deg,#f6e2b4,#c9a25e)}
+.mg-zone-name{flex:1 1 auto;font-size:14.5px;font-weight:800;color:#fff4dd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mg-zone-num{flex:0 0 auto;font-size:11px;font-weight:700;color:#a78f5f}
+.mg-zone-caret{flex:0 0 auto;font-size:11px;color:#c9a25e}
+.mg-zone-chips{display:flex;flex-wrap:wrap;gap:8px}
+.mg-cchip{appearance:none;border:1px solid rgba(201,162,94,.3);background:rgba(255,255,255,.05);
+  color:#f0e6d2;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:700;line-height:1;cursor:pointer;min-height:36px}
+.mg-cchip.active{background:linear-gradient(135deg,#f6e2b4,#c9a25e);border-color:#c9a25e;color:#20180a}
+.mg-cchip:active{transform:scale(.97)}
+.mg-zone .rec-loading{padding:10px 2px 2px}
+
+/* ===== 分类页：返回上一层（标签 -> 分区） ===== */
+.mg-zonebar{position:sticky;top:-1px;z-index:8;display:flex;align-items:center;gap:10px;
+  padding:9px 2px;margin:-2px 0 2px;background:rgba(7,13,11,.94);backdrop-filter:blur(10px);
+  border-bottom:1px solid rgba(201,162,94,.18)}
+.mg-zoneback{appearance:none;border:1px solid rgba(201,162,94,.42);background:rgba(201,162,94,.14);
+  color:#f6e2b4;border-radius:999px;padding:9px 14px;font-size:13px;font-weight:800;line-height:1;min-height:36px}
+.mg-zoneback:active{transform:scale(.97)}
+.mg-zonewhere{font-size:12px;font-weight:700;color:#a78f5f}
+
+/* ===== 张涛音乐 父子折叠分类树 v2（同步电脑版） ===== */
+.zk-ht-box { display: block; }
+.zk-ht-box .zk-posbar { position: sticky; top: 0; z-index: 5; }
+.zk-pwrap { margin: 0 0 10px; border-radius: 12px; background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.07); overflow: hidden; }
+.zk-pwrap.open { border-color: rgba(74,222,128,0.25); background: rgba(255,255,255,0.045); }
+.zk-phead { width: 100%; display: flex; align-items: center; gap: 10px; padding: 13px 14px; background: transparent; border: none; color: #e8ecef; font-size: 16px; font-weight: 600; text-align: left; cursor: pointer; min-height: 48px; }
+.zk-phead.hi { background: rgba(74,222,128,0.12); }
+.zk-pdot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.zk-pname { flex: 1; }
+.zk-pcnt { font-size: 12px; color: #9aa3ab; font-weight: 400; }
+.zk-pcaret { font-size: 15px; color: #9aa3ab; width: 18px; text-align: center; }
+.zk-cbody { padding: 4px 12px 12px; border-top: 1px solid rgba(255,255,255,0.06); }
+.zk-crow, .zk-trow { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0 4px; align-items: center; }
+.zk-cbtn, .zk-tbtn { border: 1.5px solid; border-radius: 8px; padding: 6px 13px; font-size: 14px; font-weight: 600; line-height: 1.3; cursor: pointer; min-height: 34px; transition: transform .12s ease; }
+.zk-cbtn:active, .zk-tbtn:active { transform: scale(0.97); }
+.zk-cbtn.on, .zk-tbtn.on { font-weight: 700; }
+.zk-twrap { margin-top: 6px; padding: 8px 10px 10px; border-radius: 10px; background: rgba(0,0,0,0.22); border: 1px solid rgba(255,255,255,0.06); }
+.zk-song-panel { margin-top: 10px; border-radius: 12px; background: rgba(16,32,26,0.65); border: 1px solid rgba(74,222,128,0.18); overflow: hidden; }
+.zk-sp-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: rgba(74,222,128,0.09); border-bottom: 1px solid rgba(74,222,128,0.16); }
+.zk-sp-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; flex-shrink: 0; }
+.zk-sp-title { flex: 1; font-size: 14px; font-weight: 600; color: #d7f5e4; }
+.zk-playall-btn { border: none; border-radius: 18px; background: #4ade80; color: #0d1b13; font-weight: 700; font-size: 13px; padding: 6px 14px; cursor: pointer; min-height: 32px; }
+.zk-song-list { padding: 2px 0; }
+.zk-song-panel .song-item { border-bottom: 1px solid rgba(255,255,255,0.04); }
+.zk-song-panel .song-item.playing { background: rgba(74,222,128,0.14); }
+.zk-song-panel .song-item.playing .song-title { color: #4ade80; }
+.play-dot.is-playing-bars { background: transparent !important; color: #4ade80 !important; }
+.zt-bars { display: inline-flex; align-items: center; justify-content: center; gap: 3px; width: 14px; height: 14px; vertical-align: middle; }
+.zt-bars i { display: block; width: 4px; height: 13px; border-radius: 1.5px; background: #4ade80; }
+.zk-more-row { padding: 12px; text-align: center; color: #9aa3ab; font-size: 13px; }
+.zk-more-btn { border: 1px solid rgba(74,222,128,0.45); color: #4ade80; background: rgba(74,222,128,0.08); border-radius: 8px; padding: 8px 18px; font-size: 13px; cursor: pointer; }
+.zk-bbsrc-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 12px; background: rgba(255,159,67,0.08); border-bottom: 1px solid rgba(255,159,67,0.16); }
+.zk-bbsrc-lbl { font-size: 12px; color: #ffcf99; }
+.zk-bbsrc-btn { border: 1px solid rgba(255,159,67,0.5); background: rgba(255,159,67,0.08); color: #ffb86b; border-radius: 6px; padding: 4px 11px; font-size: 12px; cursor: pointer; }
+.zk-bbsrc-btn.on { background: #ffb86b; color: #1b140c; font-weight: 700; }
+.zk-bbsrc-tip { margin-left: auto; font-size: 11px; color: #a79b8f; }
+.zk-muted { font-size: 12px; color: #8b949e; padding: 4px 0; }
+@media (min-width: 900px) {
+  .zk-cbtn, .zk-tbtn { font-size: 15px; padding: 8px 16px; min-height: 38px; }
+  .zk-phead { font-size: 17px; min-height: 52px; }
+}

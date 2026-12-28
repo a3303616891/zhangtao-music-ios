@@ -1475,6 +1475,7 @@ function openRecCard(list, card, from) {
       from: opts.from || 'home',
       desc: card.description || ''
     };
+    try { window.__ztHomeScroll = (document.getElementById('main') || {}).scrollTop || 0; } catch (e) {}
     setView('detail');
     const backBtn = $('detailBackBtn');
     if (backBtn) backBtn.textContent = (opts.from === 'rec') ? '‹ 返回推荐'
@@ -1547,7 +1548,7 @@ function openRecCard(list, card, from) {
           '<div class="song-sub">' + esc(sub) + '</div>' +
         '</div>' +
         '<button type="button" class="fav-toggle' + (fav ? ' active' : '') + '" data-platform="' + esc(s.platform) + '" data-sid="' + esc(s.id) + '" title="收藏/取消收藏" aria-label="收藏">' + (fav ? '♥' : '♡') + '</button>' +
-        '<button type="button" class="play-dot" title="播放这首歌" aria-label="播放">▶</button>' +
+        '<button type="button" class="play-dot' + ((cur === s.id && audio.src && !audio.paused) ? ' is-playing-bars' : '') + '" data-icstate="' + ((cur === s.id && audio.src && !audio.paused) ? '1' : '0') + '" title="播放这首歌" aria-label="播放">' + ((cur === s.id && audio.src && !audio.paused) ? zkBarsHtml() : '▶') + '</button>' +
         '<span class="source-badge ' + esc(pm.id || s.platform) + '">' + esc(pm.short || '音乐') + '</span>' +
       '</div>';
     }).join('');
@@ -2066,9 +2067,47 @@ function openRecCard(list, card, from) {
   }
   function markPlaying() {
     const cur = state.currentSongId;
+    const isAct = !!(audio.src && !audio.paused);
     document.querySelectorAll('.song-item').forEach((el) => {
-      el.classList.toggle('playing', el.getAttribute('data-sid') === cur);
+      const hit = (cur != null && String(el.getAttribute('data-sid')) === String(cur));
+      el.classList.toggle('playing', hit);
+      const dot = el.querySelector('.play-dot');
+      if (dot) {
+        const bars = isAct && hit;
+        if (dot.getAttribute('data-icstate') !== (bars ? '1' : '0')) {
+          dot.setAttribute('data-icstate', bars ? '1' : '0');
+          dot.innerHTML = bars ? zkBarsHtml() : '▶';
+        }
+        dot.classList.toggle('is-playing-bars', bars);
+      }
     });
+  }
+  async function zkSafeAudioPlay(seq) {
+    try {
+      await audio.play();
+      return true;
+    } catch (e) {
+      if (seq !== state.playToken) return false;
+      if (e && (e.name === 'AbortError' || e.code === 20)) {
+        return new Promise(function (resolve) {
+          let done = false;
+          const finish = function (tryPlay) {
+            if (done) return;
+            done = true;
+            clearTimeout(tm);
+            try { audio.removeEventListener('canplay', onCan); } catch (e1) {}
+            try { audio.removeEventListener('loadeddata', onCan); } catch (e1) {}
+            if (tryPlay && seq === state.playToken) {
+              audio.play().then(function () { resolve(true); }).catch(function () { resolve(false); });
+            } else resolve(false);
+          };
+          const onCan = function () { finish(true); };
+          const tm = setTimeout(function () { finish(true); }, 3500);
+          try { audio.addEventListener('canplay', onCan); audio.addEventListener('loadeddata', onCan); } catch (e2) {}
+        });
+      }
+      return false;
+    }
   }
   async function playIndex(idx, startAtSec) {
     if (idx < 0 || idx >= state.queue.length) return;
@@ -2090,8 +2129,17 @@ function openRecCard(list, card, from) {
       const plugin = state.plugins[song.platform];
       if (!plugin) throw new Error('平台插件未就绪');
       let src;
+      let gotAlt = false;
+      if (song.platform === 'fanqie' || song.platform === 'qishui') {
+        try {
+          $('npArtist').textContent = '正在匹配可播音源…';
+          const altSrc = await zkResolveAltMedia(song);
+          if (seq !== state.playToken) return;
+          if (altSrc && altSrc.url) { src = altSrc; gotAlt = true; }
+        } catch (altErr) {}
+      }
       try {
-        src = await plugin.getMediaSource(song, 'standard', 'music');
+        if (!gotAlt) src = await plugin.getMediaSource(song, 'standard', 'music');
       } catch (firstErr) {
         if (seq !== state.playToken) return;
         // 旧版本保存的续播/收藏歌曲缺少 _src，先联网补全源信息再重试一次
@@ -2145,17 +2193,17 @@ function openRecCard(list, card, from) {
           try { audio.load(); } catch (e) {}
         });
         if (seq !== state.playToken) return;
-        await audio.play();
+        if (!(await zkSafeAudioPlay(seq))) throw new Error('play interrupted retry timeout');
       } else {
         audio.src = playUrl;
         try { audio.load(); } catch (e) {}
-        await audio.play();
+        if (!(await zkSafeAudioPlay(seq))) throw new Error('play retry timeout');
       }
       if (seq !== state.playToken) return;
       state.playerLoading = false;
       updatePlayIcon('playing');
       $('npArtist').textContent = (song.artist || '未知歌手') + (song.album && song.album !== song.title ? ' · ' + song.album : '');
-      $('durTime').textContent = fmt(song.duration ? song.duration / 1000 : audio.duration);
+      $('durTime').textContent = fmt(song.duration ? zkDurSec(song.duration) : audio.duration);
       $('curTime').textContent = fmt(audio.currentTime || 0);
       $('progress').value = 0;
       saveLastPlay(true);
@@ -2225,6 +2273,10 @@ function openRecCard(list, card, from) {
     return false;
   }
   function bindAudio() {
+    audio.addEventListener('play', () => { setTimeout(markPlaying, 0); });
+    audio.addEventListener('pause', () => { setTimeout(markPlaying, 0); });
+    audio.addEventListener('playing', () => { setTimeout(markPlaying, 0); });
+    setInterval(() => { try { markPlaying(); } catch (e) {} }, 500);
     audio.addEventListener('play', () => { keepAudioAlive(); syncNowPlaying(true); });
     audio.addEventListener('playing', () => {
       state.playerLoading = false;
@@ -2550,6 +2602,10 @@ function openRecCard(list, card, from) {
     if (!(idx >= 0 && idx < songs.length)) return;
     const favBtn = e.target.closest('.fav-toggle');
     if (favBtn) { e.preventDefault(); toggleFav(songs[idx]); return; }
+    if (state.queuePos >= 0 && state.currentSongId != null && String(songs[idx].id) === String(state.currentSongId) && audio.src) {
+      zkToggleCurAudio();
+      return;
+    }
     playQueueFromList(songs, idx, context.type, context.key, label);
   }
 
@@ -2741,14 +2797,17 @@ function openRecCard(list, card, from) {
     });
 
     $('homeRefreshBtn').addEventListener('click', () => {
-      toast('正在刷新' + (PLATFORM_MAP[state.platform] || {}).label + '分类…');
-      ensureCards(state.platform, true).then(() => toast('分类已更新')).catch((e) => toast('更新失败：' + errMsg(e)));
+      zkReloadHomeTree();
     });
     $('detailBackBtn').addEventListener('click', () => {
       const d = state.detail;
       if (d && d.from === 'rec') { goRec(); return; }
       if (d && d.from === 'radio') { goRadio(); return; }
+      if (d && d.from === 'toplist') { goToplist(false); return; }
+      if (d && d.from === 'hotlist') { goHotlist(false); return; }
+      const back = window.__ztHomeScroll;
       goHome();
+      mgRestoreScroll(back);
     });
     $('recRefreshBtn').addEventListener('click', () => { toast('正在换一批推荐…'); renderRecommend(true); });
     $('radioRefreshBtn').addEventListener('click', () => { toast('正在更新电台频道…'); renderRadio(true); });
@@ -2958,7 +3017,8 @@ function openRecCard(list, card, from) {
           goHome(); return true;
         }
         if (state.view === 'search') { goHome(); return true; }
-        if (state.view === 'favs' || state.view === 'home') { goStart(); return true; }
+        if (state.view === 'home') { if (zkHomeTreeBack()) return true; goStart(); return true; }
+        if (state.view === 'favs') { goStart(); return true; }
       }
       return false;
     };
@@ -3149,10 +3209,10 @@ function openRecCard(list, card, from) {
     return p;
   }
 
-  function mgCardHtml(kind, platId, gi, idx, platform, card) {
+  function mgCardHtml(kind, platId, gi, idx, platform, card, from) {
     var mg = mgState();
     var key = kind + '|' + platId + '|' + gi + '|' + idx;
-    mg.cards[key] = { platform: platform, card: card };
+    mg.cards[key] = { platform: platform, card: card, from: from || (kind === 'hotlist' ? 'hotlist' : 'toplist') };
     var art = safeArt(card.artwork || card.coverImg || '');
     var pm = PLATFORM_MAP[platform] || {};
     return '<button type="button" class="mg-card cat-card" data-mgkey="' + esc(key) + '" data-plat="' + esc(platform) + '">' +
@@ -3354,30 +3414,185 @@ function openRecCard(list, card, from) {
     '</button>';
   }
 
+  function mgScrollBox() { return document.getElementById('main') || document.scrollingElement; }
+  function mgSnapScroll() { try { window.__ztZoneScroll = mgScrollBox().scrollTop; } catch (e) {} }
+  function mgRestoreScroll(v) {
+    var target = (v == null ? 0 : v);
+    var apply = function () { try { mgScrollBox().scrollTop = target; } catch (e) {} };
+    requestAnimationFrame(apply);
+    setTimeout(apply, 60);
+    setTimeout(apply, 220);
+  }
+  function mgZoneTitleOf(key) {
+    var mg = mgState();
+    var seg = String(key || '').split('|');
+    var list = mg.data.hotlist || [];
+    var blk = null;
+    list.forEach(function (b) { if (b.id === seg[0]) blk = b; });
+    var g = blk && blk.groups ? blk.groups[Number(seg[1])] : null;
+    var pm = mgPlatMeta(seg[0]);
+    return { zone: (g && g.title) || '分区', plat: pm.label || seg[0] };
+  }
+
+  function mgTagTitleOf(key, idx) {
+    var mg = mgState();
+    var seg = String(key || '').split('|');
+    var list = mg.data.hotlist || [];
+    var blk = null;
+    list.forEach(function (b) { if (b.id === seg[0]) blk = b; });
+    var g = blk && blk.groups ? blk.groups[Number(seg[1])] : null;
+    var it = g && g.items ? g.items[Number(idx)] : null;
+    return (it && it.tag && it.tag.title) || '';
+  }
+
+  function mgZoneHtml(pid, gi, group, open) {
+    var mg = mgState();
+    if (!mg.chipSelC) mg.chipSelC = {};
+    var key = pid + '|' + gi;
+    var sel = mg.chipSelC[key];
+    if (sel === undefined) sel = null;
+    var ico = String(group.title || '分').replace(/专区|分类/g, '').slice(0, 1) || '分';
+    var lastOn = mg.lastSelC;
+    var chips = group.items.map(function (it, idx) {
+      var on = (open && sel === idx) || (!open && lastOn && lastOn.key === key && lastOn.idx === idx);
+      return '<button type="button" class="mg-cchip' + (on ? ' active' : '') + '"' +
+        ' data-plat="' + esc(pid) + '" data-gi="' + gi + '" data-idx="' + idx + '">' +
+        esc(it.tag.title) + '</button>';
+    }).join('');
+    var body = '';
+    if (open && sel != null) {
+      var item = group.items[sel];
+      var skey = item ? (pid + '|' + group.title + '|' + item.tag.id) : '';
+      var sheets = skey ? mg.sheets[skey] : undefined;
+      if (!item) body = '';
+      else if (sheets === undefined) body = '<div class="rec-loading"><span class="spinner"></span>正在加载“' + esc(item.tag.title) + '”歌单…</div>';
+      else if (!sheets.length) body = '<div class="rec-loading">这个标签暂时没有取到歌单，换个标签试试</div>';
+      else body = '<div class="category-grid rec-sheet-grid">' + sheets.map(function (c, i) {
+        return mgCardHtml('hotlist', pid, gi, i, c.platform || pid, c, 'home');
+      }).join('') + '</div>';
+    }
+    return '<section class="mg-zone' + (open ? ' open' : '') + '" data-zone="' + esc(key) + '">' +
+      '<div class="mg-zone-head"><span class="mg-zone-ico">' + esc(ico) + '</span>' +
+        '<span class="mg-zone-name">' + esc(group.title) + '</span>' +
+        '<span class="mg-zone-num">' + group.items.length + ' 个标签</span>' +
+        '<span class="mg-zone-caret">' + (open ? '▾' : '▸') + '</span></div>' +
+      '<div class="mg-zone-chips">' + chips + '</div>' + body + '</section>';
+  }
+
   function renderPlatformAcc() {
     var box = $('categoryGrid');
     if (!box) return;
     box.className = 'rec-body plat-box';
-    var html = PLATFORMS.map(function (p) {
-      var cards = state.cards[p.id];
-      var inner;
-      if (!cards) {
-        inner = '<div class="rec-loading"><span class="spinner"></span>正在加载' + esc(p.label) + '分类…</div>';
-        if (!state.cardPromises[p.id]) {
-          ensureCards(p.id).then(function () {
-            if (state.view === 'home') renderPlatformAcc();
-          }).catch(function () {
-            if (state.view === 'home') renderPlatformAcc();
-          });
+    var mg = mgState();
+    if (!mg.openC) mg.openC = '';
+    var data = mg.data.hotlist;
+    if (!data) {
+      box.innerHTML = '<div class="rec-loading"><span class="spinner"></span>正在加载四个平台的音乐分类…</div>';
+      mgLoadHotlist().then(function () { renderPlatformAcc(); }).catch(function () { renderPlatformAcc(); });
+      return;
+    }
+    var zkBar = '';
+    var mgSelKey = mg.openC || (mg.lastSelC ? mg.lastSelC.key : '');
+    if (mgSelKey) {
+      var zkInfo = mgZoneTitleOf(mgSelKey);
+      var zkIdx = mg.openC ? mg.chipSelC[mgSelKey] : (mg.lastSelC ? mg.lastSelC.idx : null);
+      var zkTag = (zkIdx == null ? '' : mgTagTitleOf(mgSelKey, zkIdx));
+      var zkHere = esc(zkInfo.plat + '分类 › ' + zkInfo.zone + (zkTag ? ' › ' + zkTag : ''));
+      var zkBackTxt = mg.openC ? ('‹ 返回 ' + zkInfo.zone) : ('‹ 返回 ' + zkInfo.plat + '分类');
+      zkBar = '<div class="mg-zonebar"><button type="button" class="mg-zoneback" data-zback="1">' +
+        esc(zkBackTxt) + '</button><span class="mg-zonewhere">' + zkHere + '</span></div>';
+    }
+    box.innerHTML = zkBar + data.map(function (blk) {
+      if (!blk.groups || !blk.groups.length) {
+        var cards = state.cards[blk.id];
+        var inner;
+        if (!cards) {
+          inner = '<div class="rec-loading"><span class="spinner"></span>正在加载' + esc(blk.label) + '分类…</div>';
+          if (!state.cardPromises[blk.id]) {
+            ensureCards(blk.id).then(function () { renderPlatformAcc(); }).catch(function () { renderPlatformAcc(); });
+          }
+        } else if (!cards.length) {
+          inner = '<div class="rec-loading">' + esc(blk.label) + '暂时没有分类，点右上角“更新”重试</div>';
+        } else {
+          inner = '<div class="mg-zone-list"><section class="mg-zone"><div class="mg-zone-head">' +
+            '<span class="mg-zone-ico">类</span><span class="mg-zone-name">音乐分类</span>' +
+            '<span class="mg-zone-num">' + cards.length + ' 个分类</span></div>' +
+            '<div class="mg-zone-chips">' + cards.map(function (c) { return platChipHtml(blk.id, c); }).join('') +
+            '</div></section></div>';
         }
-      } else if (!cards.length) {
-        inner = '<div class="rec-loading">' + esc(p.label) + '暂时没有分类，点右上角“更新”重试</div>';
-      } else {
-        inner = '<div class="category-grid">' + cards.map(function (c) { return platCardHtml(p.id, c); }).join('') + '</div>';
+        return mgBlockHtml(blk.id, blk.label, '平台分类', '', inner);
       }
-      return mgBlockHtml(p.id, p.label, (cards && cards.length ? (cards.length + ' 个分类') : '加载中'), '', inner);
+      var total = 0;
+      blk.groups.forEach(function (g) { total += g.items.length; });
+      var zones = blk.groups.map(function (g, gi) {
+        var key = blk.id + '|' + gi;
+        return mgZoneHtml(blk.id, gi, g, mg.openC === key);
+      }).join('');
+      return mgBlockHtml(blk.id, blk.label, blk.groups.length + ' 个分区 · ' + total + ' 个标签', '',
+        '<div class="mg-zone-list">' + zones + '</div>');
     }).join('');
-    box.innerHTML = html;
+    if (state.view === 'home' && window.__ZT_TV_MODE__ && typeof window.__ztTvFocusSelector === 'function') {
+      try {
+        var ae = document.activeElement;
+        if (!ae || ae === document.body || ae.id === 'homeRefreshBtn') {
+          if (box.querySelector('.mg-cchip')) window.__ztTvFocusSelector('#categoryGrid .mg-cchip');
+        }
+      } catch (e) {}
+    }
+  }
+
+  function platChipHtml(platform, card) {
+    var key = card.catKey || extractCatKey(card.id);
+    return '<button type="button" class="mg-cchip mg-platchip" data-plat="' + esc(platform) + '" data-key="' +
+      esc(key) + '">' + esc(card.title || '') + '</button>';
+  }
+
+  function mgPickZoneChip(pid, gi, idx) {
+    var mg = mgState();
+    if (!mg.chipSelC) mg.chipSelC = {};
+    var key = pid + '|' + Number(gi);
+    var same = (mg.openC === key && mg.chipSelC[key] === Number(idx));
+    if (!same && mg.openC !== key) mgSnapScroll();
+    mg.chipSelC[key] = Number(idx);
+    mg.lastSelC = { key: key, idx: Number(idx) };
+    mg.openC = same ? '' : key;
+    renderPlatformAcc();
+    zkFocusZoneChip(pid, gi, idx);
+    if (same) { mgRestoreScroll(window.__ztZoneScroll); return; }
+    var keep = window.__ztZoneScroll;
+    mgLoadSheets(pid, Number(gi), Number(idx)).then(function () {
+      if (mg.openC === key) { renderPlatformAcc(); mgRestoreScroll(keep); }
+    });
+  }
+
+  function mgZoneBack() {
+    var mg = mgState();
+    if (mg.openC) {
+      mg.openC = '';
+      renderPlatformAcc();
+      mgRestoreScroll(window.__ztZoneScroll);
+      return;
+    }
+    if (mg.lastSelC) {
+      mg.lastSelC = null;
+      renderPlatformAcc();
+      mgRestoreScroll(window.__ztZoneScroll);
+    }
+  }
+
+  function zkFocusZoneChip(pid, gi, idx) {
+    if (!window.__ztTvFocusSelector) return;
+    try {
+      window.__ztTvFocusSelector('#categoryGrid .mg-cchip[data-plat="' + pid + '"][data-gi="' + gi + '"][data-idx="' + idx + '"]');
+    } catch (e) {}
+  }
+
+  function mgOpenPlatChip(el) {
+    var plat = el.getAttribute('data-plat');
+    var key = el.getAttribute('data-key');
+    var cards = state.cards[plat] || [];
+    var card = cards.filter(function (c) { return (c.catKey || extractCatKey(c.id)) === key; })[0];
+    if (card) openDetail(plat, card, { from: 'platform' });
   }
 
   function mgTogglePlat(pid) {
@@ -3398,13 +3613,30 @@ function openRecCard(list, card, from) {
     var mg = mgState();
     var hit = mg.cards[key];
     if (!hit) return;
-    openDetail(hit.platform, hit.card, { from: key.indexOf('hotlist') === 0 ? 'hotlist' : 'toplist' });
+    openDetail(hit.platform, hit.card, { from: hit.from || (key.indexOf('hotlist') === 0 ? 'hotlist' : 'toplist') });
   }
 
   function mgBindUI() {
     document.addEventListener('click', function (e) {
       var t = e.target;
       if (!t || !t.closest) return;
+      if (t.closest('[data-zkp],[data-zkc],[data-zkt],[data-zkback],[data-zkplayall],[data-zkbbplat],[data-zkmore],[data-zkrow],[data-zkretry]')) {
+        e.preventDefault(); e.stopPropagation();
+        zkHomeTreeClick(t);
+        return;
+      }
+      if (t.closest('[data-zback]')) {
+        e.preventDefault(); e.stopPropagation();
+        mgZoneBack();
+        return;
+      }
+      var zchip = t.closest('.mg-cchip');
+      if (zchip) {
+        e.preventDefault(); e.stopPropagation();
+        if (zchip.classList.contains('mg-platchip')) { mgOpenPlatChip(zchip); return; }
+        mgPickZoneChip(zchip.getAttribute('data-plat'), zchip.getAttribute('data-gi'), zchip.getAttribute('data-idx'));
+        return;
+      }
       var head = t.closest('.mg-cat-card');
       if (head) {
         e.preventDefault(); e.stopPropagation();
@@ -3437,7 +3669,731 @@ function openRecCard(list, card, from) {
     }, true);
   }
 
-  renderCategories = renderPlatformAcc;
+  /* ================= 张涛音乐 · 三端同步电脑版父子折叠分类树 & 跨平台可播音源（2026-12-28） ================= */
+  var ZK_M_PLATS = [
+    { id: 'kugou', label: '酷狗音乐分类', short: '酷狗', color: '#50b9ff' },
+    { id: 'kuwo', label: '酷我音乐分类', short: '酷我', color: '#ffb648' },
+    { id: 'fanqie', label: '番茄音乐分类', short: '番茄', color: '#ff7a59' },
+    { id: 'qishui', label: '汽水音乐分类', short: '汽水', color: '#3fe0ad' },
+    { id: 'babybus', label: '宝宝巴士', short: '宝宝巴士', color: '#ff9f43' }
+  ];
+  var ZK_M_PILL_COLORS = ['#4ade80', '#38bdf8', '#f472b6', '#fbbf24', '#a78bfa', '#2dd4bf', '#fb923c', '#f87171', '#60a5fa', '#c084fc', '#34d399', '#e879f9'];
+  var ZK_M_CAT_LABELS = {
+    douyin: '抖音热歌', jingdian: '经典老歌', shanggan: '伤感', dj: 'DJ', chezaidj: '车载DJ',
+    yueyu: '粤语', minnan: '闽南语', yingwen: '英文', chunyin: '纯音乐', gufeng: '古风',
+    qingge: '情歌', rock: '摇滚', folk: '民谣', rap: '说唱', erge: '儿歌',
+    wangluo: '网络热歌', liuxing: '流行金曲', kuaishou: '快手热歌', xinshang: '新歌速递',
+    huaijiu: '怀旧金曲', riwen: '日语', hanyu: '韩语', oumei: '欧美流行', taiyu: '泰语',
+    guofeng: '国风戏腔', qingyin: '轻音乐', gangqin: '钢琴曲', dianyin: '电音', gudian: '古典音乐', jueshi: '爵士',
+    zhiyu: '治愈', tianmi: '甜蜜情歌', lizhi: '励志', anjing: '安静舒缓', wenrou: '温柔女声', yansang: '烟嗓沙哑',
+    manyao: '慢摇', bengdi: '蹦迪', wudiqu: '舞曲', laogedj: '老歌DJ',
+    '80hou': '80后经典', '90hou': '90后回忆', '00hou': '00后热门', qingchen: '清晨醒脑', yewan: '深夜必听',
+    zhumian: '助眠音乐', yundong: '运动健身', xuexi: '学习专注', lvxing: '旅行公路',
+    hongge: '经典红歌', minge: '民族民歌', tongyao: '儿童童谣', xiqu: '戏曲精选'
+  };
+  var ZK_M_FQ_QS = [
+    { title: '热门榜单', fq: ['sp:fq-top-1', 'douyin', 'wangluo', 'liuxing', 'xinshang', 'kuaishou'],
+      qs: ['agg:agg-hot', 'agg:agg-new', 'agg:agg-dyhot', 'agg:agg-west', 'agg:agg-musician', 'douyin', 'wangluo', 'liuxing'] },
+    { title: '语种', fq: ['yueyu', 'minnan', 'yingwen', 'riwen', 'hanyu', 'oumei', 'taiyu'],
+      qs: ['yueyu', 'minnan', 'yingwen', 'riwen', 'hanyu', 'oumei', 'taiyu'] },
+    { title: '风格流派', fq: ['gufeng', 'guofeng', 'rock', 'folk', 'rap', 'dianyin', 'qingyin', 'chunyin', 'gangqin', 'gudian', 'jueshi'],
+      qs: ['gufeng', 'guofeng', 'rock', 'folk', 'rap', 'dianyin', 'qingyin', 'chunyin', 'gangqin', 'gudian', 'jueshi'] },
+    { title: '心情情感', fq: ['shanggan', 'qingge', 'zhiyu', 'tianmi', 'lizhi', 'anjing', 'wenrou', 'huaijiu', 'yansang'],
+      qs: ['shanggan', 'qingge', 'zhiyu', 'tianmi', 'lizhi', 'anjing', 'wenrou', 'huaijiu', 'yansang'] },
+    { title: 'DJ车载', fq: ['dj', 'chezaidj', 'laogedj', 'manyao', 'bengdi', 'wudiqu'],
+      qs: ['dj', 'chezaidj', 'laogedj', 'manyao', 'bengdi', 'wudiqu'] },
+    { title: '场景年代', fq: ['jingdian', '80hou', '90hou', '00hou', 'qingchen', 'yewan', 'zhumian', 'yundong', 'xuexi', 'lvxing'],
+      qs: ['jingdian', '80hou', '90hou', '00hou', 'qingchen', 'yewan', 'zhumian', 'yundong', 'xuexi', 'lvxing'] },
+    { title: '儿童长辈', fq: ['erge', 'tongyao', 'hongge', 'minge', 'xiqu'],
+      qs: ['erge', 'tongyao', 'hongge', 'minge', 'xiqu'] }
+  ];
+  var ZK_M_SP_TITLES = { 'fq-top-1': '番茄热歌榜', 'agg-hot': '热歌榜', 'agg-new': '新歌榜', 'agg-dyhot': '抖音热歌榜', 'agg-west': '欧美榜', 'agg-musician': '音乐人歌曲榜' };
+  var ZK_M_BB_GROUPS = [
+    { title: '经典儿歌', items: [
+      ['热门儿歌', '宝宝巴士'], ['三字儿歌', '宝宝巴士 三字儿歌'], ['动物儿歌', '宝宝巴士 动物儿歌'],
+      ['经典童谣', '宝宝巴士 童谣'], ['手指谣', '宝宝巴士 手指谣'], ['亲子互动', '宝宝巴士 亲子'],
+      ['四季儿歌', '宝宝巴士 四季'], ['快乐律动', '宝宝巴士 律动'], ['节日儿歌', '宝宝巴士 节日'], ['晚安儿歌', '宝宝巴士 晚安儿歌']
+    ] },
+    { title: '好习惯养成', items: [
+      ['好习惯精选', '宝宝巴士 好习惯'], ['刷牙洗漱', '宝宝巴士 刷牙'], ['上厕所', '宝宝巴士 上厕所'],
+      ['自己吃饭', '宝宝巴士 吃饭'], ['早睡早起', '宝宝巴士 睡觉'], ['整理玩具', '宝宝巴士 整理'],
+      ['礼貌用语', '宝宝巴士 礼貌'], ['讲卫生', '宝宝巴士 卫生'], ['健康身体', '宝宝巴士 健康']
+    ] },
+    { title: '安全常识', items: [
+      ['交通安全', '宝宝巴士 交通安全'], ['消防安全', '宝宝巴士 消防'], ['防拐防骗', '宝宝巴士 防拐'],
+      ['居家安全', '宝宝巴士 居家安全'], ['防溺水', '宝宝巴士 防溺水'], ['饮食安全', '宝宝巴士 食品安全'],
+      ['户外安全', '宝宝巴士 户外安全'], ['地震逃生', '宝宝巴士 地震'], ['自我保护', '宝宝巴士 自我保护']
+    ] },
+    { title: '启蒙认知', items: [
+      ['数字启蒙', '宝宝巴士 数字'], ['颜色认知', '宝宝巴士 颜色'], ['形状认知', '宝宝巴士 形状'],
+      ['拼音学习', '宝宝巴士 拼音'], ['识字汉字', '宝宝巴士 汉字'], ['字母ABC', '宝宝巴士 字母'],
+      ['职业认知', '宝宝巴士 职业'], ['交通工具', '宝宝巴士 交通工具'], ['数学启蒙', '宝宝巴士 数学']
+    ] },
+    { title: '国学古诗', items: [
+      ['三字经', '宝宝巴士 三字经'], ['弟子规', '宝宝巴士 弟子规'], ['唐诗三百', '宝宝巴士 唐诗'],
+      ['古诗词', '宝宝巴士 古诗词'], ['千字文', '宝宝巴士 千字文'], ['成语故事', '宝宝巴士 成语故事'],
+      ['声律启蒙', '宝宝巴士 声律启蒙'], ['笠翁对韵', '宝宝巴士 笠翁对韵']
+    ] },
+    { title: '英文儿歌', items: [
+      ['英文精选', '宝宝巴士 英文儿歌'], ['字母歌ABC', '宝宝巴士 字母歌'], ['英语启蒙', '宝宝巴士 英语启蒙'],
+      ['磨耳朵', '宝宝巴士 磨耳朵'], ['Baby Shark', '宝宝巴士 Baby Shark'], ['英文童谣', '宝宝巴士 英文童谣'],
+      ['超级宝贝JoJo', '超级宝贝JoJo'], ['双语认知', '宝宝巴士 双语儿歌']
+    ] },
+    { title: '故事与恐龙', items: [
+      ['睡前故事', '宝宝巴士 睡前故事'], ['恐龙世界', '宝宝巴士 恐龙'], ['童话故事', '宝宝巴士 童话故事'],
+      ['寓言故事', '宝宝巴士 寓言故事'], ['啦咘啦哆警长', '安全警长啦咘啦哆'], ['猴子警长', '宝宝巴士 猴子警长'],
+      ['西游记', '宝宝巴士 西游记'], ['神话传说', '宝宝巴士 神话故事'], ['侦探推理', '宝宝巴士 推理']
+    ] }
+  ];
+  var ZK_M_BB_SRCS = [['kuwo', '酷我'], ['qishui', '汽水'], ['kugou', '酷狗'], ['fanqie', '番茄']];
+
+  function zkHTState() {
+    var mg = mgState();
+    if (!mg.homeTree) {
+      mg.homeTree = { openP: '', lastP: 'kuwo', openC: null, lastC: null, openTag: null, lastTag: null, bbSrc: 'kuwo', songs: {}, inflight: {} };
+    }
+    return mg.homeTree;
+  }
+  function zkPlatDef(pid) {
+    for (var i = 0; i < ZK_M_PLATS.length; i++) if (ZK_M_PLATS[i].id === pid) return ZK_M_PLATS[i];
+    return { id: pid, label: pid + '分类', short: pid, color: '#5a5a5a' };
+  }
+  function zkMakeFqQsGroups(pid) {
+    var kind = pid === 'fanqie' ? 'fq' : 'qs';
+    return ZK_M_FQ_QS.map(function (gd) {
+      return {
+        title: gd.title,
+        tags: (gd[kind] || []).map(function (k) {
+          if (k.indexOf('sp:') === 0 || k.indexOf('agg:') === 0) {
+            var sid = k.slice(k.indexOf(':') + 1);
+            return { id: sid, songId: sid, title: ZK_M_SP_TITLES[sid] || sid, isList: 1 };
+          }
+          var cid = 'zkcat::' + pid + '::' + k;
+          return { id: cid, songId: cid, title: ZK_M_CAT_LABELS[k] || k, isList: 1 };
+        })
+      };
+    });
+  }
+  function zkBabyGroups() {
+    return ZK_M_BB_GROUPS.map(function (g, gi) {
+      return {
+        title: g.title,
+        tags: g.items.map(function (it, ti) { return { id: 'bb::' + gi + '_' + ti, title: it[0], kw: it[1] }; })
+      };
+    });
+  }
+  function zkGetGroups(pid) {
+    var mg = mgState();
+    if (pid === 'babybus') return zkBabyGroups();
+    if (pid === 'fanqie' || pid === 'qishui') return zkMakeFqQsGroups(pid);
+    if (mg.kwKgCats && mg.kwKgCats[pid] && mg.kwKgCats[pid].length) return mg.kwKgCats[pid];
+    var wn = pid === 'kuwo' ? 4 : 3;
+    var out = [];
+    for (var i = 0; i < wn; i++) {
+      out.push({ title: i === 0 ? '热门分类' : '分类加载中 ' + i, warm: 1, tags: [] });
+    }
+    return out;
+  }
+  function zkLoadKwKg(force) {
+    var mg = mgState();
+    if (!mg.kwKgCats) mg.kwKgCats = {};
+    ['kuwo', 'kugou'].forEach(function (pid) {
+      var plugin = state.plugins[pid];
+      if (!plugin || typeof plugin.getRecommendSheetTags !== 'function') return;
+      if (!force && mg.kwKgCats[pid] && mg.kwKgCats[pid].length) return;
+      Promise.resolve().then(function () { return plugin.getRecommendSheetTags(); }).then(function (r) {
+        var gs = (r && Array.isArray(r.data)) ? r.data : [];
+        var groups = [];
+        gs.forEach(function (g) {
+          var items = (g && Array.isArray(g.data)) ? g.data.filter(function (t) { return t && t.title; }).map(function (t) {
+            return { id: String(t.id != null ? t.id : t.title), title: String(t.title), digest: String(t.digest || '') };
+          }) : [];
+          if (items.length) groups.push({ title: String(g.title || '分类'), tags: items });
+        });
+        if (groups.length) {
+          mg.kwKgCats[pid] = groups;
+          if (state.view === 'home') zkRenderHomeTree(true);
+        }
+      }).catch(function () {});
+    });
+  }
+  function zkCssTint(hex, a) {
+    var h = String(hex || '#4ade80').replace('#', '');
+    var r = parseInt(h.slice(0, 2), 16) || 74, g = parseInt(h.slice(2, 4), 16) || 222, b = parseInt(h.slice(4, 6), 16) || 128;
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+  }
+  function zkBtnStyle(color, on) {
+    if (on) return 'border-color:' + color + ';background:' + color + ';color:#10181d;';
+    return 'border-color:' + color + ';color:' + color + ';background:' + zkCssTint(color, 0.10) + ';';
+  }
+
+  /* ---------- 跨平台可播音源匹配（番茄/汽水自动用酷我/酷我可播 MP3） ---------- */
+  var ZK_ALT_LS_KEY = 'ztAltTrackMapV2';
+  var zkAltMem = null, zkAltSaveTm = null;
+  function zkAltStore() {
+    if (zkAltMem) return zkAltMem;
+    try { zkAltMem = JSON.parse(localStorage.getItem(ZK_ALT_LS_KEY) || '{}') || {}; } catch (e) { zkAltMem = {}; }
+    return zkAltMem;
+  }
+  function zkAltPut(key, track) {
+    var st = zkAltStore();
+    try {
+      st[key] = JSON.parse(JSON.stringify(track));
+    } catch (e) { return; }
+    var keys = Object.keys(st);
+    if (keys.length > 450) { for (var i = 0; i < keys.length - 350; i++) delete st[keys[i]]; }
+    if (zkAltSaveTm) clearTimeout(zkAltSaveTm);
+    zkAltSaveTm = setTimeout(function () {
+      try { localStorage.setItem(ZK_ALT_LS_KEY, JSON.stringify(zkAltStore())); }
+      catch (e) { try { localStorage.removeItem(ZK_ALT_LS_KEY); } catch (e2) {} }
+    }, 900);
+  }
+  function zkAltDel(key) {
+    var st = zkAltStore();
+    delete st[key];
+    try { localStorage.setItem(ZK_ALT_LS_KEY, JSON.stringify(st)); } catch (e) {}
+  }
+  function zkTimeout(p, ms) {
+    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error('timeout')); }, ms); })]);
+  }
+  function zkCleanT(t) {
+    var s = String(t || '').replace(/[（(][^)）]*[)）]/g, '').replace(/[【\[][^】\]]*[】\]]/g, '').replace(/\s+/g, ' ').trim();
+    return s || String(t || '').trim();
+  }
+  function zkAToks(a) { return String(a || '').split(/[\/、,，&\s]+/).filter(Boolean); }
+  function zkDurSec(d) {
+    d = Number(d || 0);
+    if (!d) return 0;
+    return d > 5000 ? d / 1000 : d;
+  }
+  function zkScoreAlt(m, c) {
+    if (!c || c.id == null || !c.title) return -100;
+    var t0 = zkCleanT(m.title), t1 = zkCleanT(c.title);
+    var origT = String(m.title || '').trim(), candT = String(c.title || '').trim();
+    var s = 0;
+    var aT = zkAToks(m.artist), cT = zkAToks(c.artist);
+    if (aT.length) {
+      var hit = false;
+      for (var i = 0; i < aT.length && !hit; i++) {
+        for (var j = 0; j < cT.length; j++) {
+          if (cT[j].indexOf(aT[i]) >= 0 || aT[i].indexOf(cT[j]) >= 0) { hit = true; break; }
+        }
+      }
+      if (hit) s += 50;
+    } else s += 20;
+    if (candT === origT) s += 30;
+    else if (t1 && t0 && (t1 === t0 || t1.indexOf(t0) >= 0 || t0.indexOf(t1) >= 0)) s += 20;
+    var dm = zkDurSec(m.duration), dc = zkDurSec(c.duration);
+    if (dm && dc) {
+      var diff = Math.abs(dm - dc);
+      if (diff <= 5) s += 40;
+      else if (diff <= 15) s += 15;
+      else if (diff > 30) s -= 30;
+    }
+    return s;
+  }
+  function zkSearchAltOn(plat, m) {
+    var pl = state.plugins[plat];
+    if (!pl || typeof pl.search !== 'function') return Promise.resolve([]);
+    var a0 = zkAToks(m.artist)[0] || '';
+    var kw = (zkCleanT(m.title) + ' ' + a0).trim();
+    return zkTimeout(Promise.resolve().then(function () { return pl.search(kw, 1, 'music'); }), 7000).then(function (r) {
+      var arr = (r && (r.musicList || r.data)) || [];
+      return arr.map(function (c) { return { c: c, s: zkScoreAlt(m, c) }; })
+        .filter(function (x) { return x.s >= 45; }).sort(function (a, b) { return b.s - a.s; })
+        .map(function (x) { x.c.platform = plat; return x.c; });
+    }).catch(function () { return []; });
+  }
+  function zkMediaUrlOf(plat, track) {
+    var pl = state.plugins[plat];
+    if (!pl || typeof pl.getMediaSource !== 'function') return Promise.resolve(null);
+    return zkTimeout(Promise.resolve().then(function () { return pl.getMediaSource(track, 'standard', 'music'); }), 4500).then(function (ms) {
+      var u = typeof ms === 'string' ? ms : (ms && ms.url);
+      if (!u) return null;
+      return { url: u, quality: 'standard', size: (ms && ms.size) || 0, headers: (ms && ms.headers) || null };
+    }).catch(function () { return null; });
+  }
+  function zkFindAltTrack(m) {
+    var pick = function (list, plat) {
+      var top = list.slice(0, 4);
+      if (!top.length) return Promise.resolve(null);
+      return Promise.any(top.map(function (alt) {
+        return zkMediaUrlOf(plat, alt).then(function (u) { if (u && u.url) return alt; throw new Error('no'); });
+      })).then(function (alt) { return alt; }).catch(function () { return null; });
+    };
+    return Promise.all([zkSearchAltOn('kuwo', m), zkSearchAltOn('kugou', m)]).then(function (both) {
+      return pick(both[0], 'kuwo').then(function (a1) {
+        if (a1) return a1;
+        return pick(both[1], 'kugou');
+      });
+    });
+  }
+  var zkAltTrackInflight = {};
+  function zkEnsureAltTrack(m) {
+    var key = m.platform + '|' + m.id;
+    var st = zkAltStore();
+    if (st[key]) return Promise.resolve(st[key]);
+    if (zkAltTrackInflight[key]) return zkAltTrackInflight[key];
+    var p = zkFindAltTrack(m).then(function (alt) {
+      delete zkAltTrackInflight[key];
+      if (alt) zkAltPut(key, alt);
+      return alt;
+    }, function () { delete zkAltTrackInflight[key]; return null; });
+    zkAltTrackInflight[key] = p;
+    return p;
+  }
+  var zkAltMediaInflight = {};
+  function zkResolveAltMedia(m) {
+    var key = m.platform + '|' + m.id;
+    if (zkAltMediaInflight[key]) return zkAltMediaInflight[key];
+    function fetchUrl(alt) { return zkMediaUrlOf(alt.platform || 'kuwo', alt); }
+    var p = zkEnsureAltTrack(m).then(function (alt) {
+      if (!alt) return null;
+      return fetchUrl(alt).then(function (r) {
+        if (r && r.url) return r;
+        zkAltDel(key);
+        delete zkAltStore()[key];
+        return zkFindAltTrack(m).then(function (fresh) { return fresh ? fetchUrl(fresh) : null; }).then(function (r2) {
+          if (r2 && r2.url) zkAltPut(key, fresh);
+          return r2;
+        });
+      });
+    });
+    zkAltMediaInflight[key] = p;
+    p.then(function () { setTimeout(function () { delete zkAltMediaInflight[key]; }, 120000); }, function () { delete zkAltMediaInflight[key]; });
+    return p;
+  }
+  var zkWarmQ = [], zkWarmSet = {}, zkWarmBusy = false;
+  function zkPreWarmAlt(list) {
+    try {
+      var st = zkAltStore();
+      (list || []).forEach(function (m) {
+        if (!m || m.id == null || (m.platform !== 'fanqie' && m.platform !== 'qishui')) return;
+        var k = m.platform + '|' + m.id;
+        if (st[k] || zkWarmSet[k]) return;
+        zkWarmSet[k] = 1;
+        zkWarmQ.push(m);
+      });
+      if (zkWarmQ.length > 80) zkWarmQ = zkWarmQ.slice(0, 80);
+      if (!zkWarmBusy) zkWarmNext();
+    } catch (e) {}
+  }
+  function zkWarmNext() {
+    zkWarmBusy = true;
+    var m = zkWarmQ.shift();
+    if (!m) { zkWarmBusy = false; return; }
+    var k = m.platform + '|' + m.id;
+    zkEnsureAltTrack(m).then(function () { delete zkWarmSet[k]; setTimeout(zkWarmNext, 200); }, function () { delete zkWarmSet[k]; setTimeout(zkWarmNext, 500); });
+  }
+
+  /* ---------- 分类小类直接拉歌曲列表 ---------- */
+  function zkCsKey(pid, gi, ti, tag, srcPlat) {
+    return pid + '|' + gi + '|' + ti + '|' + (srcPlat || '') + '|' + (tag.songId || tag.kw || tag.id);
+  }
+  function zkIsBbArtist(a) {
+    a = String(a || '');
+    return a.indexOf('宝宝巴士') >= 0 || a.indexOf('JoJo') >= 0 || a.indexOf('啦咘啦哆') >= 0 || a.indexOf('奇奇妙妙') >= 0;
+  }
+  function zkNeedTagSongs(pid, gi, ti, page, append, srcOverride) {
+    var ht = zkHTState();
+    var groups = zkGetGroups(pid);
+    var g = groups[Number(gi)];
+    var tag = g && g.tags ? g.tags[Number(ti)] : null;
+    if (!tag) return Promise.resolve();
+    var srcPlat = pid === 'babybus' ? (srcOverride || ht.bbSrc || 'kuwo') : pid;
+    var skey = zkCsKey(pid, gi, ti, tag, srcPlat);
+    var prev = ht.songs[skey];
+    if (prev && prev.loading) return Promise.resolve();
+    if (!append) { ht.songs[skey] = { loading: true, items: [], page: 0, isEnd: false }; }
+    else { prev.loading = true; ht.songs[skey] = prev; }
+    if (state.view === 'home') zkRenderHomeTree(true);
+    var job;
+    if (pid === 'babybus') {
+      var basePg = page * 3 - 2;
+      job = Promise.all([0, 1, 2].map(function (off) {
+        return zkTimeout(Promise.resolve().then(function () { return state.plugins[srcPlat].search(tag.kw, basePg + off, 'music'); }), 9000).catch(function () { return null; });
+      })).then(function (rs) {
+        var raw = [], seen = {};
+        rs.forEach(function (r) {
+          var arr = normalizeSongs((r && (r.data || r.musicList)) || [], srcPlat);
+          arr.forEach(function (m) {
+            m.platform = srcPlat;
+            var id = String(m.id);
+            if (seen[id] || m.version === 'MV视频') return;
+            seen[id] = 1;
+            raw.push(m);
+          });
+        });
+        var bbOnly = raw.filter(function (m) { return zkIsBbArtist(m.artist); });
+        var list = bbOnly.length >= 10 ? bbOnly : raw.slice(0, 30);
+        var isEnd = rs.every(function (r) { var a = (r && (r.data || r.musicList)) || []; return a.length < 20; });
+        return { list: list, isEnd: isEnd };
+      });
+    } else if (pid === 'kuwo' || pid === 'kugou') {
+      var kw = String(tag.title || tag.digest || '').replace(/专区$/, '').trim();
+      job = Promise.resolve().then(function () { return state.plugins[pid].search(kw, page, 'music'); }).then(function (r) {
+        var arr = (r && (r.data || r.musicList)) || [];
+        var list = normalizeSongs(arr, pid).filter(function (m) { m.platform = pid; return m.version !== 'MV视频'; });
+        var isEnd = (r && typeof r.isEnd === 'boolean') ? r.isEnd : (arr.length < 15);
+        return { list: list, isEnd: isEnd };
+      });
+    } else {
+      var known15 = { douyin: 1, jingdian: 1, shanggan: 1, dj: 1, chezaidj: 1, yueyu: 1, minnan: 1, yingwen: 1, chunyin: 1, gufeng: 1, qingge: 1, rock: 1, folk: 1, rap: 1, erge: 1 };
+      var sid0 = String(tag.songId || tag.id || '');
+      var useSheet = sid0.indexOf('zkcat::') !== 0 || !!known15[sid0.split('::')[2]];
+      var doSearch = function () {
+        return zkTimeout(Promise.resolve().then(function () { return state.plugins[pid].search(tag.title, page, 'music'); }), 10000).then(function (r) {
+          var arr = (r && (r.musicList || r.data)) || [];
+          var list = normalizeSongs(arr, pid).filter(function (m) { m.platform = pid; return m.version !== 'MV视频' && (m.title || m.artist); });
+          return { list: list, isEnd: arr.length < 10 };
+        });
+      };
+      var doSheet = function () {
+        return zkTimeout(Promise.resolve().then(function () {
+          return state.plugins[pid].getTopListDetail({ id: tag.songId || tag.id, platform: pid, title: tag.title, artwork: '' }, page);
+        }), 12000).then(function (r) {
+          var arr = (r && (r.musicList || r.data)) || [];
+          var list = normalizeSongs(arr, pid).filter(function (m) { m.platform = pid; return m.version !== 'MV视频' && (m.title || m.artist); });
+          return { list: list, isEnd: (r && typeof r.isEnd === 'boolean') ? r.isEnd : true };
+        });
+      };
+      job = useSheet ? doSheet().then(function (res) { return (res.list && res.list.length >= 3) ? res : doSearch(); }, doSearch) : doSearch();
+    }
+    return job.then(function (res) {
+      var old = ht.songs[skey] || { items: [], page: 0 };
+      var base = (append && old.items) ? old.items.slice() : [];
+      var seen2 = {};
+      base.forEach(function (it) { seen2[String(it.platform) + '|' + String(it.id)] = 1; });
+      var added = 0;
+      res.list.forEach(function (it) {
+        var k = String(it.platform) + '|' + String(it.id);
+        if (seen2[k]) return;
+        seen2[k] = 1; added++; base.push(it);
+      });
+      ht.songs[skey] = { loading: false, items: base, page: page, isEnd: !!(res.isEnd || (append && added === 0)), err: base.length === 0 };
+      if (state.view === 'home') zkRenderHomeTree(true);
+      if (srcPlat === 'fanqie' || srcPlat === 'qishui') zkPreWarmAlt(base.slice(0, 40));
+    }).catch(function () {
+      var old2 = ht.songs[skey] || { items: [] };
+      ht.songs[skey] = { loading: false, items: old2.items || [], page: old2.page || 0, isEnd: false, err: !(old2.items && old2.items.length) };
+      if (state.view === 'home') zkRenderHomeTree(true);
+    });
+  }
+
+  /* ---------- 渲染 ---------- */
+  function zkCurPlayingState(s) {
+    var curS = state.queue[state.queuePos];
+    var isCur = !!(curS && s && curS.id === s.id && curS.platform === s.platform && audio.src);
+    if (!isCur) isCur = !!(s && state.currentSongId != null && String(s.id) === String(state.currentSongId) && curS && curS.platform === s.platform);
+    return { cur: isCur, playing: isCur && !audio.paused };
+  }
+  function zkBarsHtml() { return '<span class="zt-bars"><i></i><i></i></span>'; }
+  function zkRowsHtml(items) {
+    return items.map(function (s, i) {
+      var st = zkCurPlayingState(s);
+      var art = safeArt(s.artwork);
+      var pm = PLATFORM_MAP[s.platform] || { short: s.platform, id: s.platform };
+      var sub = (s.artist || '未知歌手');
+      var dur = zkDurSec(s.duration);
+      if (dur > 0) sub += ' · ' + fmt(dur);
+      return '<div class="song-item zk-srow' + (st.cur ? ' playing' : '') + '" data-zkrow="' + i + '" data-zkf="row' + i + '" data-sid="' + esc(s.id) + '">' +
+        '<div class="song-index">' + (i + 1) + '</div>' +
+        (art ? '<img class="song-cover" loading="lazy" src="' + esc(art) + '" alt="">' : '<div class="song-cover">♪</div>') +
+        '<div class="song-main"><div class="song-title">' + esc(s.title) + '</div><div class="song-sub">' + esc(sub) + '</div></div>' +
+        '<button type="button" class="play-dot' + (st.playing ? ' is-playing-bars' : '') + '" title="播放/暂停">' + (st.playing ? zkBarsHtml() : '▶') + '</button>' +
+        '<span class="source-badge ' + esc(pm.id || s.platform) + '">' + esc(pm.short || s.platform) + '</span>' +
+      '</div>';
+    }).join('');
+  }
+  function zkSongsPanelHtml(pid, gi, ti, tag) {
+    var ht = zkHTState();
+    var srcPlat = pid === 'babybus' ? (ht.bbSrc || 'kuwo') : pid;
+    var skey = zkCsKey(pid, gi, ti, tag, srcPlat);
+    var st = ht.songs[skey];
+    var html = '<div class="zk-song-panel" id="zkMobileSongPanel">';
+    if (pid === 'babybus') {
+      var srcBtns = ZK_M_BB_SRCS.map(function (pr) {
+        var on = srcPlat === pr[0];
+        return '<button type="button" class="zk-bbsrc-btn' + (on ? ' on' : '') + '" data-zkbbplat="' + pr[0] + '" data-zkf="bbsrc' + pr[0] + '">' + pr[1] + '</button>';
+      }).join('');
+      html += '<div class="zk-bbsrc-bar"><span class="zk-bbsrc-lbl">音源切换</span>' + srcBtns + '<span class="zk-bbsrc-tip">已优先筛选宝宝巴士官方作品</span></div>';
+    }
+    if (!st || (st.loading && !st.items.length)) {
+      html += '<div class="rec-loading"><span class="spinner"></span>正在加载「' + esc(tag.title) + '」歌曲…</div></div>';
+      return html;
+    }
+    if (!st.items.length) {
+      html += '<div class="rec-loading">这个分类暂时没有取到歌曲，点下面按钮重试</div><div class="zk-more-row"><button type="button" class="zk-more-btn" data-zkretry="1" data-zkf="retry">重新加载</button></div></div>';
+      return html;
+    }
+    var curInfo = state.queueContext && state.queueContext.key === ('hometree:' + skey);
+    html += '<div class="zk-sp-head"><span class="zk-sp-dot"></span><span class="zk-sp-title">「' + esc(tag.title) + '」' + (pid === 'babybus' ? '内容' : '歌曲') + ' ' + st.items.length + ' 首</span>' +
+      '<button type="button" class="zk-playall-btn" data-zkplayall="1" data-zkf="playall">' + (curInfo && !audio.paused ? '❚❚ 正在播放' : '▶ 播放全部') + '</button></div>';
+    html += '<div class="song-list zk-song-list">' + zkRowsHtml(st.items) + '</div>';
+    if (st.loading) html += '<div class="zk-more-row">正在加载下一批…</div>';
+    else if (!st.isEnd) html += '<div class="zk-more-row"><button type="button" class="zk-more-btn" data-zkmore="1" data-zkf="more">加载更多（下一批）</button></div>';
+    html += '</div>';
+    return html;
+  }
+  function zkRenderHomeTree(keepState) {
+    var box = $('categoryGrid');
+    if (!box) return;
+    var mainEl = $('main');
+    var prevScroll = mainEl ? mainEl.scrollTop : 0;
+    var focusKey = null;
+    try { if (document.activeElement && box.contains(document.activeElement)) focusKey = document.activeElement.getAttribute('data-zkf'); } catch (e) {}
+
+    box.className = 'rec-body zk-ht-box';
+    var ht = zkHTState();
+    if (!ht.inited) { ht.inited = true; zkLoadKwKg(false); }
+
+    var groupsP = ht.openP ? zkGetGroups(ht.openP) : [];
+    var openGroup = (ht.openP && ht.openC != null) ? groupsP[Number(ht.openC)] : null;
+    var selTag = (openGroup && ht.openTag != null) ? (openGroup.tags[Number(ht.openTag)] || null) : null;
+
+    // 顶部位置提示 + 逐级返回条（点哪里提示哪里，无固定“排行榜”前缀）
+    var barHtml = '';
+    if (ht.openP) {
+      var pd = zkPlatDef(ht.openP);
+      var whereTxt = pd.label;
+      var backTxt = '‹ 返回 平台分类';
+      if (openGroup) {
+        whereTxt = pd.label + ' › ' + openGroup.title;
+        backTxt = '‹ 返回 ' + pd.label;
+      }
+      if (selTag) {
+        whereTxt = whereTxt + ' › ' + selTag.title;
+        backTxt = '‹ 返回 ' + openGroup.title;
+      }
+      barHtml = '<div class="mg-zonebar zk-posbar"><button type="button" class="mg-zoneback" data-zkback="1" data-zkf="backbtn">' + esc(backTxt) + '</button>' +
+        '<span class="mg-zonewhere">' + esc(whereTxt) + '</span></div>';
+    }
+
+    var html = barHtml;
+    ZK_M_PLATS.forEach(function (pd) {
+      var pid = pd.id;
+      var pOpen = ht.openP === pid;
+      var pHi = pOpen || (!ht.openP && ht.lastP === pid);
+      var gs = pOpen ? groupsP : [];
+      var countTxt = '';
+      if (pOpen) countTxt = gs.length + ' 个子类';
+      else {
+        if (pid === 'fanqie' || pid === 'qishui') countTxt = ZK_M_FQ_QS.length + ' 个子类';
+        else if (pid === 'babybus') countTxt = '7 个子类';
+        else countTxt = '6~7 个子类';
+      }
+      html += '<section class="zk-pwrap' + (pOpen ? ' open' : '') + '" data-pid="' + pid + '">';
+      html += '<button type="button" class="zk-phead' + (pHi ? ' hi' : '') + '" data-zkp="' + pid + '" data-zkf="p_' + pid + '" style="--pc:' + pd.color + '">' +
+        '<span class="zk-pdot" style="background:' + pd.color + '"></span>' +
+        '<span class="zk-pname">' + esc(pd.label) + '</span>' +
+        '<span class="zk-pcnt">' + esc(countTxt) + '</span>' +
+        '<span class="zk-pcaret">' + (pOpen ? '▾' : '▸') + '</span></button>';
+      if (pOpen) {
+        var childBtns = gs.map(function (g, gi) {
+          var on = (ht.openC === gi) || (ht.openC == null && ht.lastC === gi && ht.lastP === pid);
+          var c = ZK_M_PILL_COLORS[gi % ZK_M_PILL_COLORS.length];
+          return '<button type="button" class="zk-cbtn' + (on ? ' on' : '') + '" style="' + zkBtnStyle(c, on) + '" data-zkc="' + gi + '" data-zkf="c_' + pid + '_' + gi + '">' + esc(g.title) + '</button>';
+        }).join('');
+        html += '<div class="zk-cbody"><div class="zk-crow">' + (childBtns || '<span class="zk-muted">子类加载中…</span>') + '</div>';
+        if (openGroup && ht.openC != null) {
+          var tBtns = openGroup.tags.map(function (t, ti) {
+            var on = (ht.openTag === ti) || (ht.openTag == null && ht.lastTag === ti);
+            var c = ZK_M_PILL_COLORS[(ti + 3) % ZK_M_PILL_COLORS.length];
+            return '<button type="button" class="zk-tbtn' + (on ? ' on' : '') + '" style="' + zkBtnStyle(c, on) + '" data-zkt="' + ti + '" data-zkf="t_' + pid + '_' + ht.openC + '_' + ti + '">' + esc(t.title) + '</button>';
+          }).join('');
+          html += '<div class="zk-twrap"><div class="zk-trow">' + tBtns + '</div>';
+          if (selTag) html += zkSongsPanelHtml(pid, Number(ht.openC), Number(ht.openTag), selTag);
+          html += '</div>';
+        }
+        html += '</div>';
+      }
+      html += '</section>';
+    });
+    box.innerHTML = html;
+    if (mainEl) mainEl.scrollTop = prevScroll;
+
+    // 电视端保持焦点不丢
+    if (window.__ZT_TV_MODE__ && focusKey) {
+      try {
+        var nextEl = box.querySelector('[data-zkf="' + focusKey + '"]');
+        if (nextEl && typeof window.__ztTvFocusSelector === 'function') {
+          var zkf = nextEl.getAttribute('data-zkf');
+          window.__ztTvFocusSelector('#categoryGrid [data-zkf="' + zkf + '"]');
+        } else if (nextEl) nextEl.focus();
+      } catch (e) {}
+    }
+  }
+
+  function zkSnapScrollNow() {
+    try { window.__ztHomeTreeScroll = $('main').scrollTop; } catch (e) {}
+  }
+  function zkRestoreHomeScroll() {
+    try { mgRestoreScroll(window.__ztHomeTreeScroll); } catch (e) { try { $('main').scrollTop = window.__ztHomeTreeScroll || 0; } catch (e2) {} }
+  }
+
+  function zkHomeTreeBack() {
+    var ht = zkHTState();
+    if (ht.openTag != null) {
+      zkSnapScrollNow();
+      ht.openTag = null;
+      zkRenderHomeTree(true);
+      zkRestoreHomeScroll();
+      return true;
+    }
+    if (ht.openC != null) {
+      zkSnapScrollNow();
+      ht.openC = null;
+      zkRenderHomeTree(true);
+      zkRestoreHomeScroll();
+      return true;
+    }
+    if (ht.openP) {
+      zkSnapScrollNow();
+      ht.openP = '';
+      zkRenderHomeTree(true);
+      zkRestoreHomeScroll();
+      return true;
+    }
+    return false;
+  }
+
+  function zkOpenHomeTag(pid, gi, ti) {
+    var ht = zkHTState();
+    ht.lastTag = ti;
+    if (ht.openTag === ti) {
+      // 已选中的小类再点不收起塌掉，缺歌时补拉
+      var tag0 = zkGetGroups(pid)[gi] && zkGetGroups(pid)[gi].tags[ti];
+      var skey0 = tag0 ? zkCsKey(pid, gi, ti, tag0, pid === 'babybus' ? ht.bbSrc : pid) : '';
+      if (skey0 && !ht.songs[skey0]) zkNeedTagSongs(pid, gi, ti, 1, false);
+      return;
+    }
+    zkSnapScrollNow();
+    ht.openTag = ti;
+    zkRenderHomeTree(true);
+    zkRestoreHomeScroll();
+    zkNeedTagSongs(pid, gi, ti, 1, false);
+  }
+
+  function zkToggleCurAudio() {
+    if (audio.paused) {
+      audio.play().then(function () { updatePlayIcon('playing'); markPlaying(); saveLastPlay(true); }).catch(function () {});
+    } else {
+      audio.pause();
+      markPlaying();
+      saveLastPlay(true);
+    }
+  }
+
+  function zkHomeTreeClick(t) {
+    var ht = zkHTState();
+    var zk;
+    if (t.closest('[data-zkback]')) {
+      zkHomeTreeBack();
+      return;
+    }
+    zk = t.closest('[data-zkp]');
+    if (zk) {
+      var pid = zk.getAttribute('data-zkp');
+      zkSnapScrollNow();
+      if (ht.openP === pid) {
+        // 收起当前父类的子类，保留路径内选中高亮
+        ht.openP = '';
+      } else {
+        ht.openP = pid;
+        ht.lastP = pid;
+        ht.openC = null;
+        ht.openTag = null;
+        ht.lastC = null;
+        ht.lastTag = null;
+      }
+      zkRenderHomeTree(true);
+      zkRestoreHomeScroll();
+      return;
+    }
+    zk = t.closest('[data-zkc]');
+    if (zk) {
+      var gi = Number(zk.getAttribute('data-zkc'));
+      if (!ht.openP) return;
+      zkSnapScrollNow();
+      ht.lastC = gi; ht.lastP = ht.openP; ht.lastTag = null;
+      ht.openC = gi;
+      ht.openTag = null;
+      zkRenderHomeTree(true);
+      zkRestoreHomeScroll();
+      return;
+    }
+    zk = t.closest('[data-zkt]');
+    if (zk) {
+      var ti = Number(zk.getAttribute('data-zkt'));
+      if (!ht.openP || ht.openC == null) return;
+      zkOpenHomeTag(ht.openP, Number(ht.openC), ti);
+      return;
+    }
+    zk = t.closest('[data-zkbbplat]');
+    if (zk) {
+      var bp = zk.getAttribute('data-zkbbplat');
+      if (ht.bbSrc !== bp) {
+        ht.bbSrc = bp;
+        if (ht.openP === 'babybus' && ht.openC != null && ht.openTag != null) zkNeedTagSongs('babybus', Number(ht.openC), Number(ht.openTag), 1, false, bp);
+      }
+      return;
+    }
+    if (t.closest('[data-zkplayall]')) {
+      if (!ht.openP || ht.openC == null || ht.openTag == null) return;
+      var g1 = zkGetGroups(ht.openP)[Number(ht.openC)];
+      var tag1 = g1 && g1.tags[Number(ht.openTag)];
+      if (!tag1) return;
+      var skey1 = zkCsKey(ht.openP, Number(ht.openC), Number(ht.openTag), tag1, ht.openP === 'babybus' ? ht.bbSrc : ht.openP);
+      var st1 = ht.songs[skey1];
+      if (st1 && st1.items && st1.items.length) {
+        if (state.queueContext && state.queueContext.key === 'hometree:' + skey1 && audio.src) { zkToggleCurAudio(); return; }
+        playQueueFromList(st1.items, 0, 'detail', 'hometree:' + skey1, tag1.title);
+      }
+      return;
+    }
+    if (t.closest('[data-zkmore]')) {
+      if (!ht.openP || ht.openC == null || ht.openTag == null) return;
+      var g2 = zkGetGroups(ht.openP)[Number(ht.openC)];
+      var tag2 = g2 && g2.tags[Number(ht.openTag)];
+      if (!tag2) return;
+      var skey2 = zkCsKey(ht.openP, Number(ht.openC), Number(ht.openTag), tag2, ht.openP === 'babybus' ? ht.bbSrc : ht.openP);
+      var st2 = ht.songs[skey2];
+      var nextPg = ((st2 && st2.page) || 1) + 1;
+      zkNeedTagSongs(ht.openP, Number(ht.openC), Number(ht.openTag), nextPg, true);
+      return;
+    }
+    if (t.closest('[data-zkretry]')) {
+      if (!ht.openP || ht.openC == null || ht.openTag == null) return;
+      zkNeedTagSongs(ht.openP, Number(ht.openC), Number(ht.openTag), 1, false);
+      return;
+    }
+    zk = t.closest('[data-zkrow]');
+    if (zk) {
+      if (!ht.openP || ht.openC == null || ht.openTag == null) return;
+      var g3 = zkGetGroups(ht.openP)[Number(ht.openC)];
+      var tag3 = g3 && g3.tags[Number(ht.openTag)];
+      if (!tag3) return;
+      var skey3 = zkCsKey(ht.openP, Number(ht.openC), Number(ht.openTag), tag3, ht.openP === 'babybus' ? ht.bbSrc : ht.openP);
+      var st3 = ht.songs[skey3];
+      var rIdx = Number(zk.getAttribute('data-zkrow'));
+      if (!st3 || !st3.items || !st3.items[rIdx]) return;
+      var song = st3.items[rIdx];
+      if (zkCurPlayingState(song).cur) { zkToggleCurAudio(); return; }
+      playQueueFromList(st3.items, rIdx, 'detail', 'hometree:' + skey3, tag3.title);
+    }
+  }
+
+  function zkReloadHomeTree() {
+    var ht = zkHTState();
+    zkLoadKwKg(true);
+    ht.songs = {};
+    if (ht.openP && ht.openC != null && ht.openTag != null) zkNeedTagSongs(ht.openP, Number(ht.openC), Number(ht.openTag), 1, false);
+    else zkRenderHomeTree(true);
+    toast('正在更新平台分类…');
+  }
+
+  renderPlatformAcc = zkRenderHomeTree;
+  renderCategories = zkRenderHomeTree;
 
   function boot() {
     installNativeAdapter();
