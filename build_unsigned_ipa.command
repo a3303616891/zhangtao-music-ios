@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 
 PROJECT="ZhangtaoMusic.xcodeproj"
 SCHEME="ZhangtaoMusic"
-VERSION="1.4.0"
+VERSION="1.4.1"
 BUILD_DIR="$PWD/build"
 
 if ! command -v xcodebuild >/dev/null 2>&1; then
@@ -16,7 +16,7 @@ fi
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR"
 
-echo "开始构建 iPhone 版（无需登录 Apple ID，仅生成无签名 IPA）…"
+echo "开始构建 iPhone/iPad 通用版（无需登录 Apple ID，仅生成无签名 IPA）…"
 xcodebuild \
   -project "$PROJECT" \
   -scheme "$SCHEME" \

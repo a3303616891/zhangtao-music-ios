@@ -18,8 +18,12 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
 
     override var prefersStatusBarHidden: Bool { false }
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
-    override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .portrait }
-    override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation { .portrait }
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        return UIDevice.current.userInterfaceIdiom == .pad ? .all : .portrait
+    }
+    override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation {
+        return UIDevice.current.userInterfaceIdiom == .pad ? .landscapeRight : .portrait
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -27,7 +31,9 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
 
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
-        config.defaultWebpagePreferences.allowsContentJavaScript = true
+        if #available(iOS 14.0, *) {
+            config.defaultWebpagePreferences.allowsContentJavaScript = true
+        }
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
@@ -87,7 +93,7 @@ final class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate
               ztPost({action:'cenc', id:String(id || ''), url:String(url || ''), headers:String(headersJson || '{}'), keyHex:String(keyHex || ''), kidHex:String(kidHex || ''), cacheKey:String(cacheKey || '')});
             },
             openDoubao: function(){ ztPost({action:'doubao'}); return ''; },
-            getAppVersion: function(){ return JSON.stringify({versionName:'1.4.0', versionCode:15}); },
+            getAppVersion: function(){ return JSON.stringify({versionName:'1.4.1', versionCode:16}); },
             keepAudioAlive: function(){ ztPost({action:'audioActive'}); },
             updateNowPlaying: function(json){ ztPost({action:'nowplaying', data:String(json || '{}')}); },
             startVoiceInput: function(){ ztPost({action:'voice'}); },
