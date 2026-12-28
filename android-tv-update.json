@@ -1,20 +1,20 @@
 {
   "type": "ztmusic_update",
   "v": 1,
-  "publishedAt": 1798177305270,
+  "publishedAt": 1798451062064,
   "android": {
-    "version": "1.4.6-tv1",
-    "versionCode": 12,
-    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=12",
+    "version": "1.4.7-tv1",
+    "versionCode": 13,
+    "url": "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=13",
     "urls": [
-      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=12",
-      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=12",
-      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=12"
+      "https://a3303616891.github.io/zhangtao-music-ios/u-tv.apk?v=13",
+      "https://cdn.jsdelivr.net/gh/a3303616891/zhangtao-music-ios@main/u-tv.apk?v=13",
+      "https://raw.githubusercontent.com/a3303616891/zhangtao-music-ios/main/u-tv.apk?v=13"
     ],
-    "sha256": "e0ae4256a417be7d8e21f5ef723171a7760f38f48445dd732febbac8d8bcb1a8",
-    "size": 2866279,
-    "notes": "您好！张涛音乐电视版更新说明：\n\n【v1.4.6-tv1 本次更新 · 点哪提示哪 + 遥控原路返回】\n1. 顶部位置提示按点击路径显示，例如「酷我音乐分类 › 语言 › 华语」，不再笼统显示“排行榜 › 平台音乐分类”。\n2. 按返回一步一步原路走：先收起歌单回到「语言」那一屏（返回条显示「‹ 返回 酷我音乐分类」），再按一次回到平台层，最后一次回四平台排行榜；返回时停在原位、不跳回顶部。\n3. 收起歌单后，刚才按下的那个标签仍然是选中高亮，遥控可以直接接着按别的标签。\n4. 遥控器上下左右仍按画面位置直接移动，同一排左右可直达、同一列上下可直达，不用绕一圈；首页提示 3 秒自动消失、播放控制靠左、酷我/爱心/词靠右保持不变。\n5. 安装包：v1.4.6-tv1（versionCode 12），大小 2,866,279 字节，SHA256 E0AE4256A417BE7D8E21F5EF723171A7760F38F48445DD732FEBBAC8D8BCB1A8。\n6. 覆盖安装不会清除收藏和登录状态。",
+    "sha256": "10a8b53893e69ce9546d0f037638d759d11c9e1d7538633693a632d3ff83c4e4",
+    "size": 2927973,
+    "notes": "您好！张涛音乐电视版更新说明：\n\n【v1.4.7-tv1 本次更新 · 同步手机版父子分类树 + 可播音源修复】\n1. 同步电脑版确认的父子折叠分类：酷狗、酷我、番茄、汽水、宝宝巴士五个父类常显，展开彩色子类按钮与小分类按钮后直接出歌，遥控器选中更清楚。\n2. 新增「宝宝巴士」父子分类与酷我/汽水/酷狗/番茄音源切换，儿童儿歌和睡前故事即点即听。\n3. 修复番茄、汽水大部分歌曲无法播放的问题（自动匹配可播音源并带搜索兜底）；正在播放的歌曲/故事行尾显示绿色「两竖」暂停标识。\n4. 遥控返回一步一步原路走、保留上一步高亮且不跳回顶部；位置提示只按点击路径显示；顶部只亮当前所在分类；从分类页按排行榜可正常进入排行榜。\n5. 安装包：v1.4.7-tv1（versionCode 13），大小 2927973 字节，SHA256 10A8B53893E69CE9546D0F037638D759D11C9E1D7538633693A632D3FF83C4E4。\n6. 与线上包同一签名，直接覆盖安装即可，不会清除收藏和登录状态。",
     "minAndroid": "7.0",
-    "publishedAt": 1798177305270
+    "publishedAt": 1798451062064
   }
 }
